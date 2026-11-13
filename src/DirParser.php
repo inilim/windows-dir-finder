@@ -33,11 +33,16 @@ final class DirParser
         $iterator = Obj::stringAndSeparatorGenerator($output->value, "\n");
         unset($output);
         foreach ($iterator as $line) {
-            if (1 === \preg_match('/^[ \t]*(?:Directory of|Содержимое папки)[ \t]+(.+?)[ \t]*$/ui', $line, $m)) {
+            // Ищет строку заголовка директории: "Directory of D:\path\to\dir"
+            if (1 === \preg_match('/^[ \t]*(?:Directory of)[ \t]+(.+?)[ \t]*$/ui', $line, $m)) {
                 $currentDir = $normalize($trim($m[1]));
                 continue;
             }
 
+            // Ищет основную строку записи (дата + время + остальное):
+            // 1. Дата: dd.mm.yyyy | dd.mm.yy | dd/mm/yyyy | yyyy-mm-dd
+            // 2. Время: H:i или g:i, опционально секунды :ss и AM/PM
+            // 3. Остаток строки (размер/<DIR> и имя файла)
             if (1 !== \preg_match('/^[ \t]*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]+(\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:[AP]M)?)[ \t]+(.+)$/i', $line, $m)) {
                 continue;
             }
@@ -46,6 +51,7 @@ final class DirParser
             $time = $m[2];
             $rest = $m[3];
 
+            // Ищет размер (число) или "<DIR>" и имя файла/папки в остатке строки
             if (1 !== \preg_match('/^[ \t]*(<DIR>|\d+)[ \t]+(.+)$/i', $rest, $m2)) {
                 continue;
             }
@@ -96,6 +102,7 @@ final class DirParser
             return null;
         }
 
+        // Проверяет наличие секунд в строке времени (паттерн ":ss")
         $hasSeconds = 1 === \preg_match('/:\d{2}:\d{2}/', $time);
         $format = $base . ($hasSeconds ? ':s' : '') . $suffix;
 

@@ -18,16 +18,15 @@ use Symfony\Component\Process\Process;
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
     /**
-     * Префикс строки-записи в выводе `dir`:
-     *  1. `[ \t]*`                                          — необязательный отступ;
-     *  2. `(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})`
-     *     — дата: `dd.mm.yyyy` / `dd.mm.yy` / `dd/mm/yyyy` / `yyyy-mm-dd`;
+     * Префикс строки-записи в выводе `dir` для матчинга строк файлов и папок:
+     *  1. `[ \t]*`                                          — необязательный начальный отступ;
+     *  2. `(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})` — дата (dd.mm.yyyy, dd/mm/yyyy, yyyy-mm-dd);
      *  3. `[ \t]+`                                          — разделитель;
-     *  4. `\d{1,2}:\d{2}`                                   — время `H:i` / `g:i`;
-     *  5. `(?::\d{2})?`                                     — необязательные секунды;
+     *  4. `\d{1,2}:\d{2}`                                   — время (H:i или g:i);
+     *  5. `(?::\d{2})?`                                     — опциональные секунды (:ss);
      *  6. `[ \t]*`                                          — пробел перед AM/PM;
-     *  7. `(?:[AP]M)?`                                      — необязательный AM/PM;
-     *  8. `[ \t]+`                                          — отступ до размера/`<DIR>`.
+     *  7. `(?:[AP]M)?`                                      — опциональный индикатор AM/PM;
+     *  8. `[ \t]+`                                          — отступ до размера или <DIR>.
      */
     private const ENTRY_LINE_PREFIX = '[ \t]*(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]+\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:[AP]M)?[ \t]+';
 
@@ -361,12 +360,15 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $regexes = [];
 
         if (true === $this->filesOnly) {
+            // Исключает строки с папками (содержащие <DIR>), оставляя только файлы
             $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '<DIR>[ \t]+.*$/mi';
         } elseif (false === $this->filesOnly) {
+            // Исключает строки с файлами (содержащие размер-число), оставляя только папки
             $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '\d+[ \t]+.*$/mi';
         }
 
         if ($this->ignoreDotFiles) {
+            // Исключает скрытые файлы/папки, начинающиеся с точки (например, .git, .env)
             $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+\.[^\r\n]*$/mi';
         }
 
@@ -390,6 +392,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $value = &$output->value;
 
         $value = (string) \preg_replace_callback(
+            // Выделяет префикс строки (дата+время+размер) и захватывает имя файла/папки в конце строки для фильтрации
             '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+)(.+)$/miu',
             static function (array $m) use ($filters, $isMatch, $trim): string {
                 $name = $trim($m[2]);
@@ -418,6 +421,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $value
         );
 
+        // Удаляет пустые строки (состоящие только из пробелов/табуляций и переноса строки), 
+        // которые могли образоваться после удаления отфильтрованных записей
         $value = (string) \preg_replace('/^[ \t]*\R/m', '', $value);
         $value = $trim($value);
     }
@@ -577,6 +582,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             };
         }
 
+        // Извлекает оператор сравнения (>=, <=, >, <, ==, =, !=) и числовое значение из строки размера
         if (1 !== \preg_match('/^(>=|<=|>|<|==|=|!=)?[ \t]*(.+)$/', $expression, $m)) {
             throw Obj::sprintfInvalidArgumentException('Invalid size expression: %s', [$size]);
         }
@@ -602,6 +608,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     private static function parseSizeValue(string $value): int
     {
+        // Парсит значение размера с опциональным суффиксом (K, M, G, T) и "B" (например, "10M", "1.5 GB")
         if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)[ \t]*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
             throw Obj::sprintfInvalidArgumentException('Invalid size value: %s', [$value]);
         }
@@ -657,12 +664,15 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             return false;
         }
 
+        // Получает предполагаемый разделитель регулярного выражения (первый символ)
         $delimiter = $pattern[0];
 
+        // Если первый символ - буква, цифра или обратный слэш, это не похоже на regex
         if (\ctype_alnum($delimiter) || '\\' === $delimiter) {
             return false;
         }
 
+        // Ищет последнее вхождение разделителя для проверки замкнутости паттерна (например, /.../)
         $last = \strrpos($pattern, $delimiter);
 
         return false !== $last && $last > 0;
@@ -676,13 +686,20 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private static function globToRegex(string $glob): string
     {
+        // Экранирует все специальные символы в glob-паттерне для использования в регулярном выражении
         $regex = \preg_quote($glob, '#');
+        
+        // Заменяет экранированные glob-символы на их regex-эквиваленты:
+        // \*\* -> .* (любая глубина вложенности)
+        // \*   -> [^/]* (любые символы, кроме разделителя путей)
+        // \?   -> [^/] (один любой символ, кроме разделителя путей)
         $regex = \str_replace(
             ['\*\*', '\*', '\?'],
             ['.*', '[^/]*', '[^/]'],
             $regex
         );
 
+        // Оборачивает результат в границы строки и разделители регулярного выражения
         return '#^' . $regex . '$#';
     }
 }

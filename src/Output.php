@@ -40,6 +40,7 @@ final class Output
 
     private function cleanEmptyLine(string &$value): void
     {
+        // Удаляет строки, которые содержат только пробельные символы и перенос строки
         $value = (string) \preg_replace('/^[ \t]*\R/m', '', $value);
     }
 
@@ -51,33 +52,40 @@ final class Output
 
         $regexes = [];
 
+        // Удаляет начальные пробелы в каждой строке
         $regexes[] = '/^\s+/m';
 
+        // Удаляет итоговую строку вида "    7 File(s)      61334 bytes"
         $regexes[] = \sprintf(
-            '/^\d+[ \t]+(?:%s|%s).*$/miu',
-            $quote('File(s)'),
-            $quote('файлов')
+            '/^\d+[ \t]+(?:%s).*$/mi',
+            $quote('File(s)')
         );
+        
+        // Удаляет итоговую строку вида "   15 Dir(s)  152400809984 bytes free"
         $regexes[] = \sprintf(
-            '/^\d+[ \t]+(?:%s|%s).*$/miu',
-            $quote('Dir(s)'),
-            $quote('папок')
+            '/^\d+[ \t]+(?:%s).*$/mi',
+            $quote('Dir(s)')
         );
+        
+        // Удаляет строку заголовка итогов вида "Total Files Listed:"
         $regexes[] = \sprintf(
-            '/^(?:%s|%s).*$/miu',
-            $quote('Total Files'),
-            $quote('Всего файлов')
+            '/^(?:%s).*$/mi',
+            $quote('Total Files')
         );
+        
+        // Удаляет строку серийного номера тома вида "Volume Serial Number is 823A-1B19"
         $regexes[] = \sprintf(
-            '/^(?:%s|%s).*$/miu',
-            $quote('Volume Serial'),
-            $quote('Серийный номер тома')
+            '/^(?:%s).*$/mi',
+            $quote('Volume Serial')
         );
+        
+        // Удаляет строку имени тома вида "Volume in drive D is Новый том"
         $regexes[] = \sprintf(
-            '/^(?:%s|%s).*$/miu',
-            $quote('Volume in drive'),
-            $quote('Том в устройстве')
+            '/^(?:%s).*$/mi',
+            $quote('Volume in drive')
         );
+        
+        // Удаляет служебные строки текущей директории и родительской (<DIR> . и <DIR> ..)
         $regexes[] = \sprintf('/^.*[ \t]+%s[ \t]+\.+[ \t]*$/mi', $quote('<DIR>'));
 
         $value = (string) \preg_replace($regexes, '', $value);
