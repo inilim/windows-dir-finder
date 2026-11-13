@@ -293,7 +293,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function getEntries(): array
     {
-        return $this->toArray();
+        return $this->resolve();
     }
 
     /**
@@ -315,11 +315,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @return \Generator<int, Entry>
+     * @return \Generator<int,Entry>
      */
     private function yieldEntries(): \Generator
     {
-        /** @var string[] $dirs */
         $dirs = $this->dirs;
 
         if ([] === $dirs) {

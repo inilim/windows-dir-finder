@@ -51,7 +51,7 @@ final class Output
 
         $regexes = [];
 
-        $regexes[] = '/^[ \t]+/m';
+        $regexes[] = '/^\s+/m';
 
         $regexes[] = \sprintf(
             '/^\d+[ \t]+(?:%s|%s).*$/miu',

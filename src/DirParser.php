@@ -30,8 +30,9 @@ final class DirParser
         $searchDir = $normalize($searchDir);
         $currentDir = $searchDir;
         $entries = [];
-
-        foreach (Obj::stringAndSeparatorGenerator($output->value, "\n") as $line) {
+        $iterator = Obj::stringAndSeparatorGenerator($output->value, "\n");
+        unset($output);
+        foreach ($iterator as $line) {
             if (1 === \preg_match('/^[ \t]*(?:Directory of|Содержимое папки)[ \t]+(.+?)[ \t]*$/ui', $line, $m)) {
                 $currentDir = $normalize($trim($m[1]));
                 continue;
@@ -52,10 +53,6 @@ final class DirParser
             $isDir = '<DIR>' === \strtoupper($m2[1]);
             $size = $isDir ? null : (int) $m2[1];
             $name = $trim($m2[2]);
-
-            if ('' === $name || '.' === $name || '..' === $name) {
-                continue;
-            }
 
             $modifiedAt = self::parseDateTime($date, $time);
             $path = self::joinPath($currentDir, $name);
