@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use DateTimeImmutable;
+use LarStr;
 
 final readonly class Entry
 {
-    public function __construct(
+    function __construct(
         public string $path,
         public string $name,
         public bool $isDir,
@@ -18,42 +19,42 @@ final readonly class Entry
     ) {
     }
 
-    public function isFile(): bool
+    function isFile(): bool
     {
         return !$this->isDir;
     }
 
-    public function isDirectory(): bool
+    function isDirectory(): bool
     {
         return $this->isDir;
     }
 
-    public function getPathname(): string
+    function getPathname(): string
     {
         return $this->path;
     }
 
-    public function getFilename(): string
+    function getFilename(): string
     {
         return $this->name;
     }
 
-    public function getSize(): ?int
+    function getSize(): ?int
     {
         return $this->size;
     }
 
-    public function getMTime(): ?int
+    function getMTime(): ?int
     {
         return $this->modifiedAt?->getTimestamp();
     }
 
-    public function getModifiedAt(): ?DateTimeImmutable
+    function getModifiedAt(): ?DateTimeImmutable
     {
         return $this->modifiedAt;
     }
 
-    public function getDepth(): int
+    function getDepth(): int
     {
         $root = rtrim($this->root, '\\/');
         $path = rtrim($this->path, '\\/');
@@ -63,9 +64,9 @@ final readonly class Entry
         }
 
         $relative = substr($path, strlen($root));
-        $relative = trim($relative, '\\/');
+        $relative = LarStr::trim($relative, '\\/');
 
-        if ($relative === '') {
+        if ('' === $relative) {
             return 0;
         }
 

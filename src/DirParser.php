@@ -5,22 +5,25 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use DateTimeImmutable;
+use LarStr;
 
 final class DirParser
 {
     /**
      * @return Entry[]
      */
-    public static function parse(string $output, string $root): array
+    static function parse(string $output, string $root): array
     {
         $root = self::normalizePath($root);
         $currentDir = $root;
+        /** @var Entry[] $entries */
         $entries = [];
+        /** @var string[] $lines */
         $lines = preg_split('/\R/', $output) ?: [];
 
         foreach ($lines as $line) {
             if (preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/i', $line, $m) === 1) {
-                $currentDir = self::normalizePath(trim($m[1]));
+                $currentDir = self::normalizePath(LarStr::trim($m[1]));
                 continue;
             }
 
@@ -28,9 +31,9 @@ final class DirParser
                 continue;
             }
 
-            $name = trim($m[4]);
+            $name = LarStr::trim($m[4]);
 
-            if ($name === '' || $name === '.' || $name === '..') {
+            if ('' === $name || '.' === $name || '..' === $name) {
                 continue;
             }
 
@@ -39,7 +42,7 @@ final class DirParser
             $modifiedAt = self::parseDateTime($m[1], $m[2]);
             $path = self::joinPath($currentDir, $name);
 
-            $entries[] = new Entry($path, $name, $isDir, $size, $modifiedAt, $root);
+            $entries[] = \DIClass(Entry::class, [$path, $name, $isDir, $size, $modifiedAt, $root]);
         }
 
         return $entries;
@@ -47,9 +50,10 @@ final class DirParser
 
     private static function parseDateTime(string $date, string $time): ?DateTimeImmutable
     {
-        $date = trim($date);
-        $time = preg_replace('/\s+/', ' ', trim($time)) ?? trim($time);
+        $date = LarStr::trim($date);
+        $time = preg_replace('/\s+/', ' ', LarStr::trim($time)) ?? LarStr::trim($time);
 
+        /** @var string[] $dateFormats */
         $dateFormats = [
             'd.m.Y',
             'd/m/Y',
@@ -59,6 +63,7 @@ final class DirParser
             'd/m/y',
         ];
 
+        /** @var string[] $timeFormats */
         $timeFormats = [
             'H:i',
             'H:i:s',
@@ -77,6 +82,7 @@ final class DirParser
                     continue;
                 }
 
+                /** @var array{warning_count: int, error_count: int}|false $errors */
                 $errors = DateTimeImmutable::getLastErrors();
 
                 if ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0)) {
@@ -93,7 +99,7 @@ final class DirParser
         $dir = rtrim($dir, '\\/');
         $name = ltrim($name, '\\/');
 
-        if ($dir === '') {
+        if ('' === $dir) {
             return $name;
         }
 
@@ -111,6 +117,6 @@ final class DirParser
 
         $trimmed = rtrim($path, '\\');
 
-        return $trimmed === '' ? '\\' : $trimmed;
+        return '' === $trimmed ? '\\' : $trimmed;
     }
 }
