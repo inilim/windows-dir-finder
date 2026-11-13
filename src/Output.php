@@ -51,22 +51,14 @@ final class Output
 
         $regexes = [];
 
-        // remove start space
-        $regexes[] = '/^\s+/mi';
+        $regexes[] = '/^[ \t]+/m';
 
-        // 503 Dir(s)    152803270656 bytes free
-        $regexes[] = \sprintf('/^\d+\s%s.*$/mi', $quote('Dir(s)'));
-        // Total Files Listed:
+        $regexes[] = \sprintf('/^\d+[ \t]+%s.*$/mi', $quote('Dir(s)'));
         $regexes[] = \sprintf('/^%s.*$/mi', $quote('Total Files'));
-        // Volume Serial Number is 823A-9B10
         $regexes[] = \sprintf('/^%s.*$/mi', $quote('Volume Serial'));
-        // Volume in drive D is Новый том
         $regexes[] = \sprintf('/^%s.*$/mi', $quote('Volume in drive'));
-        // <DIR>          .
-        // <DIR>          ..
-        $regexes[] = \sprintf('/^.*\s+%s\s+\.+\s*$/mi', $quote('<DIR>'));
-        // 4 File(s)         17595 bytes
-        $regexes[] = \sprintf('/^\d+\s%s.*$/mi', $quote('File(s)'));
+        $regexes[] = \sprintf('/^.*[ \t]+%s[ \t]+\.+[ \t]*$/mi', $quote('<DIR>'));
+        $regexes[] = \sprintf('/^\d+[ \t]+%s.*$/mi', $quote('File(s)'));
 
         $value = (string) \preg_replace($regexes, '', $value);
         $this->cleanEmptyLine($value);

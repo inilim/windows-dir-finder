@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
-use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
 
 /**
@@ -21,23 +20,20 @@ final class DirParser
         $normalize = Path::__asClosure('normalize');
         /** @var \Closure(string): string $normalize */
 
-        $root = $normalize($root);
-        $currentDir = $root;
-        $entries = [];
-        $iterator = Obj::stringAndSeparatorGenerator($output->value, "\n");
-        unset($output);
-
         $trim = LarStr::__asClosure('trim');
         /** @var \Closure(string): string $trim */
 
-        foreach ($iterator as $line) {
-            // TODO утилита dir может отдавать кирилицу?
-            if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/ui', $line, $m)) {
+        $root = $normalize($root);
+        $currentDir = $root;
+        $entries = [];
+
+        foreach (\explode("\n", $output->value) as $line) {
+            if (1 === \preg_match('/^[ \t]*(?:Directory of|Содержимое папки)[ \t]+(.+?)[ \t]*$/ui', $line, $m)) {
                 $currentDir = $normalize($trim($m[1]));
                 continue;
             }
 
-            if (1 !== \preg_match('/^\s*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?)\s+(.+)$/i', $line, $m)) {
+            if (1 !== \preg_match('/^[ \t]*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]+(\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:[AP]M)?)[ \t]+(.+)$/i', $line, $m)) {
                 continue;
             }
 
@@ -45,7 +41,7 @@ final class DirParser
             $time = $m[2];
             $rest = $m[3];
 
-            if (1 !== \preg_match('/^\s*(<DIR>|\d+)\s+(.+)$/i', $rest, $m2)) {
+            if (1 !== \preg_match('/^[ \t]*(<DIR>|\d+)[ \t]+(.+)$/i', $rest, $m2)) {
                 continue;
             }
 
@@ -72,11 +68,9 @@ final class DirParser
         /** @var \Closure(string): string $trim */
 
         $date = $trim($date);
-        $time = \preg_replace('/\s+/', ' ', $trim($time)) ?? $trim($time);
+        $time = $trim($time);
+        $time = \preg_replace('/[ \t]+/', ' ', $time) ?? $time;
 
-
-        // TODO утилита dir что может выдавать разные форматы времени???
-        // зачем такой лютая страховка?
         $dateFormats = [
             'd.m.Y',
             'd/m/Y',

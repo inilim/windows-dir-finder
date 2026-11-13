@@ -17,8 +17,7 @@ use Symfony\Component\Process\Process;
  */
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
-    // TODO что входит в эту регулярку?
-    private const ENTRY_LINE_PREFIX = '\s*(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?\s+';
+    private const ENTRY_LINE_PREFIX = '[ \t]*(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]+\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:[AP]M)?[ \t]+';
 
     /**
      * @var string[]
@@ -30,15 +29,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private bool $ignoreDotFiles = true;
 
     /**
-     * Фильтры имени (применяются к строкам output DIR до полного парсинга).
-     *
      * @var array<int,array{regexes:string[],negate:bool}>
      */
     private array $nameFilters = [];
 
     /**
-     * Фильтры уровня Entry (применяются к уже созданным Entry).
-     *
      * @var \Closure[]
      */
     private array $entryFilters = [];
@@ -278,7 +273,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function getEntries(): array
     {
-        return $this->resolve();
+        return $this->toArray();
     }
 
     /**
@@ -290,14 +285,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $roots = $this->roots;
 
         if ([] === $roots) {
-            // TODO getcwd это еще зачем? нету директорий значит пустой итератор или исключение
-            $cwd = \getcwd();
-
-            if (false === $cwd) {
-                throw Obj::sprintfRuntimeException('Unable to determine current directory.');
-            }
-
-            $roots[] = Path::normalize($cwd);
+            throw Obj::sprintfLogicException('No directories to search. Call in() first.');
         }
 
         $outputRegexes = $this->buildOutputRegexes();
@@ -348,13 +336,13 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $regexes = [];
 
         if (true === $this->filesOnly) {
-            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '<DIR>\s+.*$/mi';
+            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '<DIR>[ \t]+.*$/mi';
         } elseif (false === $this->filesOnly) {
-            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '\d+\s+.*$/mi';
+            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '\d+[ \t]+.*$/mi';
         }
 
         if ($this->ignoreDotFiles) {
-            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)\s+\.[^\r\n]*$/mi';
+            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+\.[^\r\n]*$/mi';
         }
 
         return $regexes;
@@ -377,12 +365,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $value = &$output->value;
 
         $value = (string) \preg_replace_callback(
-            '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)\s+)(.+)$/mi',
+            '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+)(.+)$/mi',
             static function (array $m) use (&$filters, $isMatch, $trim): string {
                 $name = $trim($m[2]);
 
-                // TODO откуда эти точки?
-                if ('' === $name || '.' === $name || '..' === $name) {
+                if ('' === $name) {
                     return '';
                 }
 
@@ -459,26 +446,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function makeNameFilter(string|array $patterns, bool $negate, bool $regexOnly): array
     {
-        $regexes = [];
-
-        foreach ((array) $patterns as $pattern) {
-            if (!\is_string($pattern) || '' === $pattern) {
-                throw Obj::sprintfInvalidArgumentException('Name pattern must be a non-empty string.');
-            }
-
-            if ($regexOnly) {
-                $this->assertRegex($pattern);
-                $regexes[] = $pattern;
-            } else {
-                $regexes[] = $this->toRegex($pattern);
-            }
-        }
-
-        if ([] === $regexes) {
-            throw Obj::sprintfInvalidArgumentException('At least one name pattern is required.');
-        }
-
-        return ['regexes' => $regexes, 'negate' => $negate];
+        return [
+            'regexes' => $this->compilePatterns($patterns, $regexOnly, 'Name'),
+            'negate' => $negate,
+        ];
     }
 
     /**
@@ -496,6 +467,32 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      * @return \Closure(Entry): bool
      */
     private function makeEntryMatchFilter(string|array $patterns, bool $negate, bool $regexOnly, string $field, string $label): \Closure
+    {
+        $regexes = $this->compilePatterns($patterns, $regexOnly, $label);
+
+        /** @var \Closure(string,string): bool $isMatch */
+        $isMatch = Str::__asClosure('isMatch');
+
+        return static function (Entry $entry) use ($regexes, $negate, $field, $isMatch): bool {
+            $value = 'name' === $field ? $entry->name : $entry->path;
+            $matched = false;
+
+            foreach ($regexes as $regex) {
+                if ($isMatch($regex, $value)) {
+                    $matched = true;
+                    break;
+                }
+            }
+
+            return $negate ? !$matched : $matched;
+        };
+    }
+
+    /**
+     * @param string|string[] $patterns
+     * @return string[]
+     */
+    private function compilePatterns(string|array $patterns, bool $regexOnly, string $label): array
     {
         $regexes = [];
 
@@ -516,22 +513,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             throw Obj::sprintfInvalidArgumentException('At least one %s pattern is required.', [\strtolower($label)]);
         }
 
-        /** @var \Closure(string,string): bool $isMatch */
-        $isMatch = Str::__asClosure('isMatch');
-
-        return static function (Entry $entry) use ($regexes, $negate, $field, $isMatch): bool {
-            $value = 'name' === $field ? $entry->name : $entry->path;
-            $matched = false;
-
-            foreach ($regexes as $regex) {
-                if ($isMatch($regex, $value)) {
-                    $matched = true;
-                    break;
-                }
-            }
-
-            return $negate ? !$matched : $matched;
-        };
+        return $regexes;
     }
 
     /**
@@ -570,7 +552,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             };
         }
 
-        if (1 !== \preg_match('/^(>=|<=|>|<|==|=|!=)?\s*(.+)$/', $expression, $m)) {
+        if (1 !== \preg_match('/^(>=|<=|>|<|==|=|!=)?[ \t]*(.+)$/', $expression, $m)) {
             throw Obj::sprintfInvalidArgumentException('Invalid size expression: %s', [$size]);
         }
 
@@ -595,7 +577,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     private static function parseSizeValue(string $value): int
     {
-        if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
+        if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)[ \t]*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
             throw Obj::sprintfInvalidArgumentException('Invalid size value: %s', [$value]);
         }
 

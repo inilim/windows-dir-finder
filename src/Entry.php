@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
-use Inilim\Tool\LarStr;
-
 final readonly class Entry
 {
     function __construct(
@@ -54,20 +52,25 @@ final readonly class Entry
 
     function getDepth(): int
     {
-        $root = \rtrim($this->root, '\\/');
-        $path = \rtrim($this->path, '\\/');
+        $root = \strtr(\rtrim($this->root, '\\/'), '\\', '/');
+        $path = \strtr(\rtrim($this->path, '\\/'), '\\', '/');
 
-        if ($path === $root) {
+        if ($root === $path) {
             return 0;
         }
 
-        $relative = \substr($path, \strlen($root));
-        $relative = LarStr::trim($relative, '\\/');
+        $prefix = $root . '/';
+
+        if (!\str_starts_with($path, $prefix)) {
+            return 0;
+        }
+
+        $relative = \substr($path, \strlen($prefix));
 
         if ('' === $relative) {
             return 0;
         }
 
-        return \substr_count($relative, '\\') + 1;
+        return \substr_count($relative, '/');
     }
 }
