@@ -310,12 +310,12 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         /** @var array<string, true> $seen */
         $seen = [];
 
-        foreach ($roots as $root) {
-            $output = $this->runDir($root);
+        foreach ($roots as $pathToDir) {
+            $output = $this->runDir($pathToDir);
             $output->filter($outputRegexes);
             $this->applyNameFilters($output);
 
-            foreach (DirParser::parse($output, $root) as $entry) {
+            foreach (DirParser::parse($output, $pathToDir) as $entry) {
                 $key = \strtolower($entry->path);
 
                 if (isset($seen[$key])) {
@@ -432,14 +432,14 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      * именах файлов и в заголовках не парсится. `>nul 2>&1` подавляет
      * служебный вывод `chcp` («Active code page: 65001»).
      */
-    private function runDir(string $root): Output
+    private function runDir(string $pathToDir): Output
     {
         if ('Windows' !== PHP_OS_FAMILY) {
-            throw Obj::sprintfInvalidArgumentException('WinDirFinder supports Windows only.');
+            throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
         }
 
         $flags = '/s /-c /a /t:w';
-        $command = \sprintf('chcp 65001 >nul 2>&1 & dir "%s" %s', $root, $flags);
+        $command = \sprintf('dir "%s" %s', $pathToDir, $flags);
 
         $process = Process::fromShellCommandline($command);
         $process->setTimeout(null);
@@ -455,7 +455,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             throw Obj::sprintfRuntimeException(
                 'DIR command failed for "%s": %s',
                 [
-                    $root,
+                    $pathToDir,
                     '' === $error ? 'unknown error' : $error
                 ]
             );
