@@ -11,6 +11,7 @@ use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
 use Inilim\Tool\Str;
 use Inilim\Tool\VD;
+use Inilim\WinDirFinder\Output;
 use Symfony\Component\Process\Process;
 
 /**
@@ -347,7 +348,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return true;
     }
 
-    private function runDir(string $root): string
+    private function runDir(string $root): Output
     {
         if ('Windows' !== PHP_OS_FAMILY) {
             throw Obj::sprintfInvalidArgumentException('WinDirFinder supports Windows only.');
@@ -377,7 +378,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             );
         }
 
-        return $process->getOutput();
+        return \DIClass(Output::class, [$process->getOutput()]);
     }
 
     /**
