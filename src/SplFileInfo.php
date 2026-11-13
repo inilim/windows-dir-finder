@@ -9,25 +9,25 @@ namespace Inilim\WinDirFinder;
  * Оборачивает данные из вывода команды `dir`, предоставляя API,
  * аналогичный Symfony Finder SplFileInfo.
  */
-final readonly class Entry extends \SplFileInfo
+final class SplFileInfo extends \SplFileInfo
 {
     /**
-     * @param string $path       Полный нормализованный путь (через "/")
-     * @param string $name       Имя файла или директории
+     * @param string $pathname       Полный нормализованный путь (через "/")
+     * @param string $filename       Имя файла или директории
      * @param bool   $isDir      Является ли записью директорией
      * @param int|null $size     Размер в байтах (null для директорий)
      * @param \DateTimeImmutable|null $modifiedAt Время последней модификации
      * @param string $searchDir  Корневая директория поиска
      */
     function __construct(
-        public string $path,
-        public string $name,
-        public bool $isDir,
-        public ?int $size,
-        public ?\DateTimeImmutable $modifiedAt,
-        public string $searchDir,
+        public readonly string $pathname,
+        public readonly string $filename,
+        public readonly bool $isDir,
+        public readonly ?int $size,
+        public readonly ?\DateTimeImmutable $modifiedAt,
+        public readonly string $searchDir,
     ) {
-        parent::__construct($this->path);
+        parent::__construct($this->pathname);
     }
 
     /**
@@ -51,7 +51,7 @@ final readonly class Entry extends \SplFileInfo
      */
     function getPathname(): string
     {
-        return $this->path;
+        return $this->pathname;
     }
 
     /**
@@ -59,7 +59,7 @@ final readonly class Entry extends \SplFileInfo
      */
     function getFilename(): string
     {
-        return $this->name;
+        return $this->filename;
     }
 
     /**
@@ -67,7 +67,9 @@ final readonly class Entry extends \SplFileInfo
      */
     function getSize(): int|false
     {
-        return $this->size ?? false;
+        return null !== $this->size
+            ? $this->size
+            : parent::getSize();
     }
 
     /**
@@ -75,15 +77,9 @@ final readonly class Entry extends \SplFileInfo
      */
     function getMTime(): int|false
     {
-        return $this->modifiedAt?->getTimestamp() ?? false;
-    }
-
-    /**
-     * Возвращает объект DateTimeImmutable времени последней модификации.
-     */
-    function getModifiedAt(): ?\DateTimeImmutable
-    {
-        return $this->modifiedAt;
+        return null !== $this->modifiedAt
+            ? $this->modifiedAt->getTimestamp()
+            : parent::getMTime();
     }
 
     /**
@@ -93,7 +89,7 @@ final readonly class Entry extends \SplFileInfo
     function getDepth(): int
     {
         $searchDir = \rtrim($this->searchDir, '\\/');
-        $path = \rtrim($this->path, '\\/');
+        $path = \rtrim($this->pathname, '\\/');
 
         if ($searchDir === $path) {
             return 0;

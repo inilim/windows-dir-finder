@@ -17,7 +17,7 @@ final class DirParser
      * Один проход по выводу `dir` через ленивый генератор — без материализации
      * массива строк (для рекурсивного `/s` вывод может быть в десятки МБ).
      *
-     * @return Entry[]
+     * @return SplFileInfo[]
      */
     function parse(Output $output, string $searchDir): array
     {
@@ -59,7 +59,7 @@ final class DirParser
             $modifiedAt = $this->parseDateTime($date, $time);
             $path = $this->joinPath($currentDir, $name);
 
-            $entries[] = \DIClass(Entry::class, [$path, $name, $isDir, $size, $modifiedAt, $searchDir]);
+            $entries[] = \DIClass(SplFileInfo::class, [$path, $name, $isDir, $size, $modifiedAt, $searchDir]);
         }
 
         return $entries;
