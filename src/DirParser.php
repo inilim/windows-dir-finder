@@ -109,13 +109,13 @@ final class DirParser
     private static function normalizePath(string $path): string
     {
         $path = \str_replace('/', '\\', $path);
-        $path = preg_replace('/\\\\+/', '\\\\', $path) ?? $path;
+        $path = \preg_replace('/\\\\+/', '\\\\', $path) ?? $path;
 
-        if (preg_match('/^([A-Za-z]):\\\\?$/', $path, $m) === 1) {
+        if (\preg_match('/^([A-Za-z]):\\\\?$/', $path, $m) === 1) {
             return $m[1] . ':\\';
         }
 
-        $trimmed = rtrim($path, '\\');
+        $trimmed = \rtrim($path, '\\');
 
         return '' === $trimmed ? '\\' : $trimmed;
     }
