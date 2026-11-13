@@ -9,9 +9,12 @@ namespace Inilim\WinDirFinder;
  */
 abstract class Tool
 {
+    /**
+     * Удаляет пустые строки из текста.
+     */
     static function cleanEmptyLine(string &$value): void
     {
         // Удаляет строки, которые содержат только пробельные символы и перенос строки
-        $value = (string) \preg_replace('/^[ \t]*\R/m', '', $value);
+        $value = (string) \preg_replace('/^\s*\R/m', '', $value);
     }
 }

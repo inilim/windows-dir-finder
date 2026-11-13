@@ -6,10 +6,10 @@ namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
+use Inilim\Tool\Str;
 
 /**
  * @internal \Inilim\WinDirFinder
- * TODO почему статика? сделай обычный класс, тестировать со статикой то как
  */
 final class DirParser
 {
@@ -19,7 +19,7 @@ final class DirParser
      *
      * @return Entry[]
      */
-    static function parse(Output $output, string $searchDir): array
+    function parse(Output $output, string $searchDir): array
     {
         $trim = LarStr::__asClosure('trim');
         /** @var \Closure(string): string $trim */
@@ -28,9 +28,12 @@ final class DirParser
         $entries = [];
         $iterator = Obj::stringAndSeparatorGenerator($output->value, "\n");
         unset($output); // free ram
+
         foreach ($iterator as $line) {
             // Ищет строку заголовка директории: "Directory of D:\path\to\dir"
-            if (1 === \preg_match('/^[ \t]*(?:Directory of)[ \t]+(.+?)[ \t]*$/ui', $line, $m)) {
+            if (!Str::isMatch('/^[ \t]*(?:Directory of)[ \t]+(.+?)[ \t]*$/ui', $line, $m)) {
+                // Если это не заголовок директории, пытаемся распарсить как запись файла/папки
+            } else {
                 $currentDir = $trim($m[1]);
                 continue;
             }
@@ -39,7 +42,7 @@ final class DirParser
             // 1. Дата: dd.mm.yyyy | dd.mm.yy | dd/mm/yyyy | yyyy-mm-dd
             // 2. Время: H:i или g:i, опционально секунды :ss и AM/PM
             // 3. Остаток строки (размер/<DIR> и имя файла)
-            if (1 !== \preg_match('/^[ \t]*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]+(\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:[AP]M)?)[ \t]+(.+)$/i', $line, $m)) {
+            if (!Str::isMatch('/^[ \t]*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]+(\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:[AP]M)?)[ \t]+(.+)$/i', $line, $m)) {
                 continue;
             }
 
@@ -48,16 +51,15 @@ final class DirParser
             $rest = $m[3];
 
             // Ищет размер (число) или "<DIR>" и имя файла/папки в остатке строки
-            if (1 !== \preg_match('/^[ \t]*(<DIR>|\d+)[ \t]+(.+)$/i', $rest, $m2)) {
+            if (!Str::isMatch('/^[ \t]*(<DIR>|\d+)[ \t]+(.+)$/i', $rest, $m2)) {
                 continue;
             }
 
             $isDir = '<DIR>' === \strtoupper($m2[1]);
             $size = $isDir ? null : (int) $m2[1];
             $name = $trim($m2[2]);
-
-            $modifiedAt = self::parseDateTime($date, $time);
-            $path = self::joinPath($currentDir, $name);
+            $modifiedAt = $this->parseDateTime($date, $time);
+            $path = $this->joinPath($currentDir, $name);
 
             $entries[] = \DIClass(Entry::class, [$path, $name, $isDir, $size, $modifiedAt, $searchDir]);
         }
@@ -71,14 +73,13 @@ final class DirParser
      * формат выбираем по признакам: AM/PM → US `m/d/Y`; `.` → `d.m.Y`; `/` без
      * AM/PM → `d/m/Y`; `-` → `Y-m-d`. Секунды (`:s`) — по факту наличия в строке.
      */
-    private static function parseDateTime(string $date, string $time): ?\DateTimeImmutable
+    private function parseDateTime(string $date, string $time): ?\DateTimeImmutable
     {
         $trim = LarStr::__asClosure('trim');
         /** @var \Closure(string): string $trim */
 
         $date = $trim($date);
         $time = \preg_replace('/[ \t]+/', ' ', $trim($time)) ?? $trim($time);
-
         $upperTime = \strtoupper($time);
         $hasAmPm = \str_contains($upperTime, 'AM') || \str_contains($upperTime, 'PM');
 
@@ -99,7 +100,7 @@ final class DirParser
         }
 
         // Проверяет наличие секунд в строке времени (паттерн ":ss")
-        $hasSeconds = 1 === \preg_match('/:\d{2}:\d{2}/', $time);
+        $hasSeconds = Str::isMatch('/:\d{2}:\d{2}/', $time);
         $format = $base . ($hasSeconds ? ':s' : '') . $suffix;
 
         $dateTime = \DateTimeImmutable::createFromFormat('!' . $format, $date . ' ' . $time);
@@ -117,7 +118,10 @@ final class DirParser
         return $dateTime;
     }
 
-    private static function joinPath(string $dir, string $name): string
+    /**
+     * Объединяет путь к директории и имя файла/папки в единый путь.
+     */
+    private function joinPath(string $dir, string $name): string
     {
         $dir = \rtrim($dir, '\\/');
         $name = \ltrim($name, '\\/');

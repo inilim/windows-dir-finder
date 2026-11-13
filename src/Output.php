@@ -21,11 +21,14 @@ final class Output
         $value = Str::unixNewLines($value, "\n");
         $value = LarStr::trim($value);
         $value = \strtr($value, ['\\' => '/']);
+
         $this->cleanup($value);
         $this->value = $value;
     }
 
     /**
+     * Применяет дополнительные регулярные выражения фильтрации к выводу.
+     *
      * @param string[] $regexes
      */
     function filter(array $regexes): self
@@ -42,15 +45,14 @@ final class Output
         return $this;
     }
 
-
-
+    /**
+     * Очищает вывод команды dir от служебной информации (заголовки томов, итоги и т.д.).
+     */
     private function cleanup(string &$value): void
     {
         $quote = static function (string $str): string {
             return \preg_quote($str, '/');
         };
-
-        // TODO почему во всем проекте в регулярках есть "[ \t]+"?? почему не "\s+" утилита не отдает табуляцию
 
         $regexes = [];
 
@@ -59,13 +61,13 @@ final class Output
 
         // Удаляет итоговую строку вида "    7 File(s)      61334 bytes"
         $regexes[] = \sprintf(
-            '/^\d+[ \t]+(?:%s).*$/mi',
+            '/^\d+\s+(?:%s).*$/mi',
             $quote('File(s)')
         );
 
         // Удаляет итоговую строку вида "   15 Dir(s)  152400809984 bytes free"
         $regexes[] = \sprintf(
-            '/^\d+[ \t]+(?:%s).*$/mi',
+            '/^\d+\s+(?:%s).*$/mi',
             $quote('Dir(s)')
         );
 
@@ -88,11 +90,10 @@ final class Output
         );
 
         // Удаляет служебные строки текущей директории и родительской (<DIR> . и <DIR> ..)
-        $regexes[] = \sprintf('/^.*[ \t]+%s[ \t]+\.+[ \t]*$/mi', $quote('<DIR>'));
+        $regexes[] = \sprintf('/^.*\s+%s\s+\.+\s*$/mi', $quote('<DIR>'));
 
         $value = (string) \preg_replace($regexes, '', $value);
         Tool::cleanEmptyLine($value);
-
         $value = LarStr::trim($value);
     }
 }

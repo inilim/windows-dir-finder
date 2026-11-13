@@ -14,31 +14,35 @@ use Inilim\WinDirFinder\Tool;
 use Symfony\Component\Process\Process;
 
 /**
+ * Поиск файлов и директорий на Windows с использованием команды `dir`.
+ *
  * @implements \IteratorAggregate<int,Entry>
  */
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
+    public const MODE_FILES_AND_DIRS = 0;
+    public const MODE_ONLY_FILES = 1;
+    public const MODE_ONLY_DIRS = 2;
+
     /**
      * Префикс строки-записи в выводе `dir` для матчинга строк файлов и папок:
-     *  1. `[ \t]*`                                          — необязательный начальный отступ;
+     *  1. `\s*`                                          — необязательный начальный отступ;
      *  2. `(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})` — дата (dd.mm.yyyy, dd/mm/yyyy, yyyy-mm-dd);
-     *  3. `[ \t]+`                                          — разделитель;
+     *  3. `\s+`                                          — разделитель;
      *  4. `\d{1,2}:\d{2}`                                   — время (H:i или g:i);
      *  5. `(?::\d{2})?`                                     — опциональные секунды (:ss);
-     *  6. `[ \t]*`                                          — пробел перед AM/PM;
+     *  6. `\s*`                                          — пробел перед AM/PM;
      *  7. `(?:[AP]M)?`                                      — опциональный индикатор AM/PM;
-     *  8. `[ \t]+`                                          — отступ до размера или <DIR>.
+     *  8. `\s+`                                          — отступ до размера или <DIR>.
      */
-    private const ENTRY_LINE_PREFIX = '[ \t]*(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]+\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:[AP]M)?[ \t]+';
+    private const ENTRY_LINE_PREFIX = '\s*(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?\s+';
 
     /**
      * @var string[]
      */
     private array $dirs = [];
 
-    // TODO мне больше нравится как в symfony mode и константы
-    private ?bool $filesOnly = null;
-
+    private int $mode = self::MODE_FILES_AND_DIRS;
     private bool $ignoreDotFiles = true;
 
     /**
@@ -59,6 +63,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private bool $reverseSorting = false;
 
     /**
+     * Устанавливает директории для поиска.
+     *
      * @param string|string[] $dirs
      */
     function in(string|array $dirs): self
@@ -80,156 +86,179 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return $this;
     }
 
+    /**
+     * Ограничивает поиск только файлами.
+     */
     function files(): self
     {
-        $this->filesOnly = true;
-
-        return $this;
-    }
-
-    function directories(): self
-    {
-        $this->filesOnly = false;
-
-        return $this;
-    }
-
-    function ignoreDotFiles(bool $ignore = true): self
-    {
-        $this->ignoreDotFiles = $ignore;
-
+        $this->mode = self::MODE_ONLY_FILES;
         return $this;
     }
 
     /**
+     * Ограничивает поиск только директориями.
+     */
+    function directories(): self
+    {
+        $this->mode = self::MODE_ONLY_DIRS;
+        return $this;
+    }
+
+    /**
+     * Включает или отключает игнорирование скрытых файлов (начинающихся с точки).
+     */
+    function ignoreDotFiles(bool $ignore = true): self
+    {
+        $this->ignoreDotFiles = $ignore;
+        return $this;
+    }
+
+    /**
+     * Добавляет правило совпадения по имени (glob или regex).
+     *
      * @param string|string[] $patterns
      */
     function name(string|array $patterns): self
     {
         $this->nameFilters[] = $this->makeNameFilter($patterns, false, false);
-
         return $this;
     }
 
     /**
+     * Исключает файлы/директории по имени (glob или regex).
+     *
      * @param string|string[] $patterns
      */
     function notName(string|array $patterns): self
     {
         $this->nameFilters[] = $this->makeNameFilter($patterns, true, false);
-
         return $this;
     }
 
     /**
+     * Добавляет правило совпадения по имени с использованием регулярных выражений.
+     *
      * @param string|string[] $regexps
      */
     function nameRegex(string|array $regexps): self
     {
         $this->nameFilters[] = $this->makeNameFilter($regexps, false, true);
-
         return $this;
     }
 
     /**
+     * Исключает файлы/директории по имени с использованием регулярных выражений.
+     *
      * @param string|string[] $regexps
      */
     function notNameRegex(string|array $regexps): self
     {
         $this->nameFilters[] = $this->makeNameFilter($regexps, true, true);
-
         return $this;
     }
 
     /**
+     * Фильтрует по пути (glob или regex).
+     *
      * @param string|string[] $patterns
      */
     function path(string|array $patterns): self
     {
         $this->entryFilters[] = $this->makePathFilter($patterns, false);
-
         return $this;
     }
 
     /**
+     * Исключает по пути (glob или regex).
+     *
      * @param string|string[] $patterns
      */
     function notPath(string|array $patterns): self
     {
         $this->entryFilters[] = $this->makePathFilter($patterns, true);
-
         return $this;
     }
 
     /**
+     * Фильтрует по пути с использованием регулярных выражений.
+     *
      * @param string|string[] $regexps
      */
     function pathRegex(string|array $regexps): self
     {
         $this->entryFilters[] = $this->makePathFilter($regexps, false, true);
-
         return $this;
     }
 
     /**
+     * Исключает по пути с использованием регулярных выражений.
+     *
      * @param string|string[] $regexps
      */
     function notPathRegex(string|array $regexps): self
     {
         $this->entryFilters[] = $this->makePathFilter($regexps, true, true);
-
-        return $this;
-    }
-
-    function size(string|int $size): self
-    {
-        $this->entryFilters[] = $this->makeSizeFilter($size);
-
-        return $this;
-    }
-
-    function modifiedAfter(\DateTimeInterface|string $date): self
-    {
-        $dateTime = $this->toDateTime($date);
-
-        $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
-            && $entry->modifiedAt > $dateTime;
-
-        return $this;
-    }
-
-    function modifiedBefore(\DateTimeInterface|string $date): self
-    {
-        $dateTime = $this->toDateTime($date);
-
-        $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
-            && $entry->modifiedAt < $dateTime;
-
-        return $this;
-    }
-
-    function modifiedBetween(\DateTimeInterface|string $from, \DateTimeInterface|string $to): self
-    {
-        $fromDateTime = $this->toDateTime($from);
-        $toDateTime = $this->toDateTime($to);
-
-        $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
-            && $entry->modifiedAt >= $fromDateTime
-            && $entry->modifiedAt <= $toDateTime;
-
         return $this;
     }
 
     /**
+     * Фильтрует по размеру файла.
+     */
+    function size(string|int $size): self
+    {
+        $this->entryFilters[] = $this->makeSizeFilter($size);
+        return $this;
+    }
+
+    /**
+     * Фильтрует файлы, измененные после указанной даты.
+     */
+    function modifiedAfter(\DateTimeInterface|string $date): self
+    {
+        $dateTime = $this->toDateTime($date);
+        $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
+            && $entry->modifiedAt > $dateTime;
+        return $this;
+    }
+
+    /**
+     * Фильтрует файлы, измененные до указанной даты.
+     */
+    function modifiedBefore(\DateTimeInterface|string $date): self
+    {
+        $dateTime = $this->toDateTime($date);
+        $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
+            && $entry->modifiedAt < $dateTime;
+        return $this;
+    }
+
+    /**
+     * Фильтрует файлы, измененные в указанном диапазоне дат.
+     */
+    function modifiedBetween(\DateTimeInterface|string $from, \DateTimeInterface|string $to): self
+    {
+        $fromDateTime = $this->toDateTime($from);
+        $toDateTime = $this->toDateTime($to);
+        $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
+            && $entry->modifiedAt >= $fromDateTime
+            && $entry->modifiedAt <= $toDateTime;
+        return $this;
+    }
+
+    /**
+     * Сортирует результаты с помощью пользовательской функции.
+     *
      * @param \Closure(Entry, Entry): int $callback
      */
     function sort(\Closure $callback): self
     {
         $this->sort = $callback;
-
         return $this;
     }
 
+    /**
+     * Сортирует результаты по имени.
+     */
     function sortByName(bool $natural = false): self
     {
         $this->sort = static function (Entry $a, Entry $b) use ($natural): int {
@@ -237,32 +266,40 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                 ? \strnatcasecmp($a->name, $b->name)
                 : \strcasecmp($a->name, $b->name);
         };
-
         return $this;
     }
 
+    /**
+     * Сортирует результаты по размеру.
+     */
     function sortBySize(): self
     {
         $this->sort = static fn(Entry $a, Entry $b): int => ($a->size ?? -1) <=> ($b->size ?? -1);
-
         return $this;
     }
 
+    /**
+     * Сортирует результаты по времени изменения.
+     */
     function sortByModifiedTime(): self
     {
         $this->sort = static fn(Entry $a, Entry $b): int => ($a->modifiedAt?->getTimestamp() ?? 0)
             <=> ($b->modifiedAt?->getTimestamp() ?? 0);
-
         return $this;
     }
 
+    /**
+     * Инвертирует порядок сортировки.
+     */
     function reverseSorting(): self
     {
         $this->reverseSorting = !$this->reverseSorting;
-
         return $this;
     }
 
+    /**
+     * @return \Traversable<int, Entry>
+     */
     function getIterator(): \Traversable
     {
         if (null !== $this->sort || $this->reverseSorting) {
@@ -337,7 +374,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $output->filter($outputRegexes);
             $this->applyNameFilters($output);
 
-            foreach (DirParser::parse($output, $pathToDir) as $entry) {
+            foreach (\DIClass(DirParser::class)->parse($output, $pathToDir) as $entry) {
                 $key = \strtolower($entry->path);
 
                 if (isset($seen[$key])) {
@@ -349,6 +386,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                 }
 
                 $seen[$key] = true;
+
                 yield $entry;
             }
         }
@@ -361,17 +399,17 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         $regexes = [];
 
-        if (true === $this->filesOnly) {
+        if (self::MODE_ONLY_FILES === $this->mode) {
             // Исключает строки с папками (содержащие <DIR>), оставляя только файлы
-            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '<DIR>[ \t]+.*$/mi';
-        } elseif (false === $this->filesOnly) {
+            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '<DIR>\s+.*$/mi';
+        } elseif (self::MODE_ONLY_DIRS === $this->mode) {
             // Исключает строки с файлами (содержащие размер-число), оставляя только папки
-            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '\d+[ \t]+.*$/mi';
+            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '\d+\s+.*$/mi';
         }
 
         if ($this->ignoreDotFiles) {
             // Исключает скрытые файлы/папки, начинающиеся с точки (например, .git, .env)
-            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+\.[^\r\n]*$/mi';
+            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)\s+\.[^\r\n]*$/mi';
         }
 
         return $regexes;
@@ -384,18 +422,15 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         $filters = $this->nameFilters;
-
         $isMatch = Str::__asClosure('isMatch');
         /** @var \Closure(string,string): bool $isMatch */
-
         $trim = LarStr::__asClosure('trim');
         /** @var \Closure(string): string $trim */
 
         $value = &$output->value;
-
         $value = (string) \preg_replace_callback(
             // Выделяет префикс строки (дата+время+размер) и захватывает имя файла/папки в конце строки для фильтрации
-            '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+)(.+)$/miu',
+            '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)\s+)(.+)$/miu',
             static function (array $m) use ($filters, $isMatch, $trim): string {
                 $name = $trim($m[2]);
 
@@ -427,6 +462,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $value = $trim($value);
     }
 
+    /**
+     * Проверяет, проходит ли запись все установленные фильтры.
+     */
     private function acceptEntry(Entry $entry): bool
     {
         foreach ($this->entryFilters as $filter) {
@@ -446,8 +484,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
         $flags = '/s /-c /a /t:w';
         $command = \sprintf('dir "%s" %s', $pathToDir, $flags);
-
-        $process = Process::fromShellCommandline($command);
+        $process = \DIClass(Process::class, [$command, null]);
         $process->setTimeout(null);
         $process->run();
 
@@ -499,7 +536,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private function makeEntryMatchFilter(string|array $patterns, bool $negate, bool $regexOnly, string $field, string $label): \Closure
     {
         $regexes = $this->compilePatterns($patterns, $regexOnly, $label);
-
         /** @var \Closure(string,string): bool $isMatch */
         $isMatch = Str::__asClosure('isMatch');
 
@@ -561,7 +597,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             [$from, $to] = \explode('..', $expression, 2);
             $from = LarStr::trim($from);
             $to = LarStr::trim($to);
-
             $min = '' === $from ? null : $this->parseSizeValue($from);
             $max = '' === $to ? null : $this->parseSizeValue($to);
 
@@ -583,7 +618,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         // Извлекает оператор сравнения (>=, <=, >, <, ==, =, !=) и числовое значение из строки размера
-        if (1 !== \preg_match('/^(>=|<=|>|<|==|=|!=)?[ \t]*(.+)$/', $expression, $m)) {
+        if (!Str::isMatch('/^(>=|<=|>|<|==|=|!=)?\s*(.+)$/', $expression, $m)) {
             throw Obj::sprintfInvalidArgumentException('Invalid size expression: %s', [$size]);
         }
 
@@ -606,16 +641,18 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         };
     }
 
+    /**
+     * Парсит строковое представление размера в байты.
+     */
     private function parseSizeValue(string $value): int
     {
         // Парсит значение размера с опциональным суффиксом (K, M, G, T) и "B" (например, "10M", "1.5 GB")
-        if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)[ \t]*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
+        if (!Str::isMatch('/^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
             throw Obj::sprintfInvalidArgumentException('Invalid size value: %s', [$value]);
         }
 
         $number = (float) $m[1];
         $suffix = \strtoupper($m[2]);
-
         $factor = match ($suffix) {
             'K' => 1024,
             'M' => 1024 ** 2,
@@ -627,6 +664,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return (int) \round($number * $factor);
     }
 
+    /**
+     * Конвертирует строку или DateTimeInterface в DateTimeImmutable.
+     */
     private function toDateTime(\DateTimeInterface|string $date): \DateTimeImmutable
     {
         if ($date instanceof \DateTimeImmutable) {
@@ -640,17 +680,22 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return \DIClass(\DateTimeImmutable::class, [$date]);
     }
 
+    /**
+     * Конвертирует glob-паттерн или строку в регулярное выражение.
+     */
     private function toRegex(string $pattern): string
     {
         if ($this->looksLikeRegex($pattern)) {
             $this->assertRegex($pattern);
-
             return $pattern;
         }
 
         return $this->globToRegex($pattern);
     }
 
+    /**
+     * Проверяет валидность регулярного выражения.
+     */
     private function assertRegex(string $regex): void
     {
         if (!Check::patternRegex($regex)) {
@@ -658,6 +703,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
     }
 
+    /**
+     * Определяет, похожа ли строка на регулярное выражение.
+     */
     private function looksLikeRegex(string $pattern): bool
     {
         if ('' === $pattern) {

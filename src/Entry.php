@@ -4,10 +4,21 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
-// TODO Почему Entry когда как в symfony/finder это SplFileInfo?
-// Мы же можем обернуть оригинальный SplFileInfo и переопределить методы
-final readonly class Entry
+/**
+ * Представляет файл или директорию, найденные утилитой.
+ * Оборачивает данные из вывода команды `dir`, предоставляя API,
+ * аналогичный Symfony Finder SplFileInfo.
+ */
+final readonly class Entry extends \SplFileInfo
 {
+    /**
+     * @param string $path       Полный нормализованный путь (через "/")
+     * @param string $name       Имя файла или директории
+     * @param bool   $isDir      Является ли записью директорией
+     * @param int|null $size     Размер в байтах (null для директорий)
+     * @param \DateTimeImmutable|null $modifiedAt Время последней модификации
+     * @param string $searchDir  Корневая директория поиска
+     */
     function __construct(
         public string $path,
         public string $name,
@@ -15,40 +26,61 @@ final readonly class Entry
         public ?int $size,
         public ?\DateTimeImmutable $modifiedAt,
         public string $searchDir,
-    ) {}
+    ) {
+        parent::__construct($this->path);
+    }
 
+    /**
+     * {@inheritdoc}
+     */
     function isFile(): bool
     {
         return !$this->isDir;
     }
 
-    function isDirectory(): bool
+    /**
+     * {@inheritdoc}
+     */
+    function isDir(): bool
     {
         return $this->isDir;
     }
 
+    /**
+     * Возвращает полный нормализованный путь.
+     */
     function getPathname(): string
     {
-        // TODO почему тут path? а в методе pathname
         return $this->path;
     }
 
+    /**
+     * Возвращает имя файла или директории.
+     */
     function getFilename(): string
     {
-        // TODO почему тут name? а в методе filename
         return $this->name;
     }
 
-    function getSize(): ?int
+    /**
+     * Возвращает размер файла в байтах.
+     */
+    function getSize(): int|false
     {
-        return $this->size;
+        return $this->size ?? false;
     }
 
-    function getMTime(): ?int
+    /**
+     * Возвращает время последней модификации в формате Unix timestamp.
+     */
+    function getMTime(): int|false
     {
-        return $this->modifiedAt?->getTimestamp();
+        return $this->modifiedAt?->getTimestamp() ?? false;
     }
 
+    /**
+     * Возвращает объект DateTimeImmutable времени последней модификации.
+     */
     function getModifiedAt(): ?\DateTimeImmutable
     {
         return $this->modifiedAt;
@@ -56,12 +88,12 @@ final readonly class Entry
 
     /**
      * Глубина относительно директории поиска: корень = 0, прямые потомки = 1, и т.д.
+     * Пути гарантированно используют прямой слэш "/" благодаря нормализации в Output.
      */
     function getDepth(): int
     {
-        // TODO что тут происходит аааааа?, у нас всегда классические пути "/" мы же это гарантируем в output
-        $searchDir = \strtr(\rtrim($this->searchDir, '\\/'), '\\', '/');
-        $path = \strtr(\rtrim($this->path, '\\/'), '\\', '/');
+        $searchDir = \rtrim($this->searchDir, '\\/');
+        $path = \rtrim($this->path, '\\/');
 
         if ($searchDir === $path) {
             return 0;
