@@ -17,6 +17,8 @@ use Symfony\Component\Process\Process;
  */
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
+    private const ENTRY_LINE_PREFIX = '\s*(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?\s+';
+
     /**
      * @var string[]
      */
@@ -27,11 +29,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private bool $ignoreDotFiles = true;
 
     /**
-     * Фильтры уровня output (применяются к строкам вывода DIR до полного парсинга).
+     * Фильтры имени (применяются к строкам output DIR до полного парсинга).
      *
-     * @var \Closure(string): bool[]
+     * @var array<int,array{regexes:string[],negate:bool}>
      */
-    private array $nameLineFilters = [];
+    private array $nameFilters = [];
 
     /**
      * Фильтры уровня Entry (применяются к уже созданным Entry).
@@ -95,7 +97,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function name(string|array $patterns): self
     {
-        $this->nameLineFilters[] = $this->makeNameLineFilter($patterns, false, false);
+        $this->nameFilters[] = $this->makeNameFilter($patterns, false, false);
 
         return $this;
     }
@@ -105,7 +107,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notName(string|array $patterns): self
     {
-        $this->nameLineFilters[] = $this->makeNameLineFilter($patterns, true, false);
+        $this->nameFilters[] = $this->makeNameFilter($patterns, true, false);
 
         return $this;
     }
@@ -115,7 +117,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function nameRegex(string|array $regexps): self
     {
-        $this->nameLineFilters[] = $this->makeNameLineFilter($regexps, false, true);
+        $this->nameFilters[] = $this->makeNameFilter($regexps, false, true);
 
         return $this;
     }
@@ -125,7 +127,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notNameRegex(string|array $regexps): self
     {
-        $this->nameLineFilters[] = $this->makeNameLineFilter($regexps, true, true);
+        $this->nameFilters[] = $this->makeNameFilter($regexps, true, true);
 
         return $this;
     }
@@ -296,7 +298,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $roots[] = Path::normalize($cwd);
         }
 
-        $lineFilter = $this->buildLineFilter();
+        /** @var string[] $outputRegexes */
+        $outputRegexes = $this->buildOutputRegexes();
         $acceptEntry = $this->acceptEntry(...);
 
         /** @var Entry[] $entries */
@@ -306,8 +309,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
         foreach ($roots as $root) {
             $output = $this->runDir($root);
+            $output->filter($outputRegexes);
+            $output->value = $this->applyNameFilters($output->value);
 
-            foreach (DirParser::parse($output, $root, $lineFilter) as $entry) {
+            foreach (DirParser::parse($output, $root) as $entry) {
                 $key = \strtolower($entry->path);
 
                 if (isset($seen[$key])) {
@@ -335,53 +340,72 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Собирает единый фильтр уровня output (по строкам).
-     *
-     * @return null|\Closure(string): bool
+     * @return string[]
      */
-    private function buildLineFilter(): ?\Closure
+    private function buildOutputRegexes(): array
     {
-        /** @var \Closure(string): bool[] $checks */
-        $checks = [];
+        /** @var string[] $regexes */
+        $regexes = [];
 
         if (true === $this->filesOnly) {
-            $checks[] = static fn(string $line): bool => 1 !== \preg_match('/^\s*\S+\s+\S+\s+<DIR>\s/i', $line);
+            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '<DIR>\s+.*$/mi';
         } elseif (false === $this->filesOnly) {
-            $checks[] = static fn(string $line): bool => 1 === \preg_match('/^\s*\S+\s+\S+\s+<DIR>\s/i', $line);
+            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '\d+\s+.*$/mi';
         }
 
         if ($this->ignoreDotFiles) {
-            $checks[] = static function (string $line): bool {
-                if (1 !== \preg_match('/\S+\s*$/', $line, $m)) {
-                    return true;
+            $regexes[] = '/^' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)\s+\.[^\r\n]*$/mi';
+        }
+
+        return $regexes;
+    }
+
+    private function applyNameFilters(string $output): string
+    {
+        if ([] === $this->nameFilters) {
+            return $output;
+        }
+
+        /** @var array<int,array{regexes:string[],negate:bool}> $filters */
+        $filters = $this->nameFilters;
+
+        /** @var \Closure(string,string): bool $isMatch */
+        $isMatch = Str::__asClosure('isMatch');
+
+        $output = (string) \preg_replace_callback(
+            '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)\s+)(.+)$/mi',
+            static function (array $m) use ($filters, $isMatch): string {
+                $name = LarStr::trim($m[2]);
+
+                if ('' === $name || '.' === $name || '..' === $name) {
+                    return '';
                 }
 
-                return '.' !== $m[0][0];
-            };
-        }
+                /** @var array{regexes:string[],negate:bool} $filter */
+                foreach ($filters as $filter) {
+                    $matched = false;
 
-        foreach ($this->nameLineFilters as $filter) {
-            $checks[] = $filter;
-        }
+                    /** @var string $regex */
+                    foreach ($filter['regexes'] as $regex) {
+                        if ($isMatch($regex, $name)) {
+                            $matched = true;
+                            break;
+                        }
+                    }
 
-        if ([] === $checks) {
-            return null;
-        }
-
-        return static function (string $line) use ($checks): bool {
-            if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+/ui', $line)) {
-                return true;
-            }
-
-            /** @var \Closure(string): bool $check */
-            foreach ($checks as $check) {
-                if (!$check($line)) {
-                    return false;
+                    if ($filter['negate'] ? $matched : !$matched) {
+                        return '';
+                    }
                 }
-            }
 
-            return true;
-        };
+                return $m[0];
+            },
+            $output
+        );
+
+        $output = (string) \preg_replace('/^[ \t]*\R/m', '', $output);
+
+        return LarStr::trim($output);
     }
 
     private function acceptEntry(Entry $entry): bool
@@ -430,9 +454,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     /**
      * @param string|string[] $patterns
-     * @return \Closure(string): bool
+     * @return array{regexes:string[],negate:bool}
      */
-    private function makeNameLineFilter(string|array $patterns, bool $negate, bool $regexOnly): \Closure
+    private function makeNameFilter(string|array $patterns, bool $negate, bool $regexOnly): array
     {
         /** @var string[] $regexes */
         $regexes = [];
@@ -454,26 +478,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             throw Obj::sprintfInvalidArgumentException('At least one name pattern is required.');
         }
 
-        /** @var \Closure(string,string): bool $isMatch */
-        $isMatch = Str::__asClosure('isMatch');
-
-        return static function (string $line) use ($regexes, $negate, $isMatch): bool {
-            if (1 !== \preg_match('/\S+\s*$/', $line, $m)) {
-                return true;
-            }
-
-            $name = \rtrim($m[0]);
-            $matched = false;
-
-            foreach ($regexes as $regex) {
-                if ($isMatch($regex, $name)) {
-                    $matched = true;
-                    break;
-                }
-            }
-
-            return $negate ? !$matched : $matched;
-        };
+        return ['regexes' => $regexes, 'negate' => $negate];
     }
 
     /**

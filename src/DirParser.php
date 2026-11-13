@@ -14,10 +14,9 @@ use Inilim\Tool\Path;
 final class DirParser
 {
     /**
-     * @param null|\Closure(string): bool $lineFilter Фильтр строк output (применяется до полного парсинга)
      * @return Entry[]
      */
-    static function parse(Output $output, string $root, ?\Closure $lineFilter = null): array
+    static function parse(Output $output, string $root): array
     {
         $normalize = Path::__asClosure('normalize');
         /** @var \Closure(string): string $normalize */
@@ -34,10 +33,6 @@ final class DirParser
         foreach ($iterator as $line) {
             if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/ui', $line, $m)) {
                 $currentDir = $normalize($trim($m[1]));
-                continue;
-            }
-
-            if (null !== $lineFilter && !$lineFilter($line)) {
                 continue;
             }
 
