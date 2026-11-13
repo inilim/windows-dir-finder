@@ -18,7 +18,7 @@ use Symfony\Component\Process\Process;
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
     /**
-     * Префикс строки-записи в выводе `dir` (TODO «что входит в эту регулярку?»):
+     * Префикс строки-записи в выводе `dir`:
      *  1. `[ \t]*`                                          — необязательный отступ;
      *  2. `(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})`
      *     — дата: `dd.mm.yyyy` / `dd.mm.yy` / `dd/mm/yyyy` / `yyyy-mm-dd`;
@@ -34,7 +34,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     /**
      * @var string[]
      */
-    private array $roots = [];
+    private array $dirs = [];
 
     private ?bool $filesOnly = null;
 
@@ -73,7 +73,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                 throw Obj::sprintfInvalidArgumentException('Directory does not exist: %s', [$dir]);
             }
 
-            $this->roots[] = Path::normalize($path);
+            $this->dirs[] = Path::normalize($path);
         }
 
         return $this;
@@ -264,12 +264,20 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function getIterator(): \Traversable
     {
-        return \DIClass(\ArrayIterator::class, [$this->resolve()]);
+        if (null !== $this->sort || $this->reverseSorting) {
+            return \DIClass(\ArrayIterator::class, [$this->resolve()]);
+        }
+
+        return $this->yieldEntries();
     }
 
     function count(): int
     {
-        return \count($this->resolve());
+        if (null !== $this->sort || $this->reverseSorting) {
+            return \count($this->resolve());
+        }
+
+        return \iterator_count($this->yieldEntries());
     }
 
     /**
@@ -293,24 +301,38 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function resolve(): array
     {
-        /** @var string[] $roots */
-        $roots = $this->roots;
+        $entries = \iterator_to_array($this->yieldEntries(), false);
 
-        // TODO «getcwd это еще зачем?» закрыт: без вызова in() искать негде,
-        // это ошибка использования, а не повод молча работать в cwd.
-        if ([] === $roots) {
+        if (null !== $this->sort) {
+            \usort($entries, $this->sort);
+        }
+
+        if ($this->reverseSorting) {
+            $entries = \array_reverse($entries);
+        }
+
+        return $entries;
+    }
+
+    /**
+     * @return \Generator<int, Entry>
+     */
+    private function yieldEntries(): \Generator
+    {
+        /** @var string[] $dirs */
+        $dirs = $this->dirs;
+
+        if ([] === $dirs) {
             throw Obj::sprintfLogicException('No directories to search. Call in() first.');
         }
 
         $outputRegexes = $this->buildOutputRegexes();
         $acceptEntry = $this->acceptEntry(...);
 
-        /** @var Entry[] $entries */
-        $entries = [];
         /** @var array<string, true> $seen */
         $seen = [];
 
-        foreach ($roots as $pathToDir) {
+        foreach ($dirs as $pathToDir) {
             $output = $this->runDir($pathToDir);
             $output->filter($outputRegexes);
             $this->applyNameFilters($output);
@@ -327,19 +349,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                 }
 
                 $seen[$key] = true;
-                $entries[] = $entry;
+                yield $entry;
             }
         }
-
-        if (null !== $this->sort) {
-            \usort($entries, $this->sort);
-        }
-
-        if ($this->reverseSorting) {
-            $entries = \array_reverse($entries);
-        }
-
-        return $entries;
     }
 
     /**
@@ -378,10 +390,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
         $value = &$output->value;
 
-        // TODO «откуда эти точки?» закрыт: `.` и `..` в выводе `dir` — это
-        // псевдо-записи текущего и родительского каталога, всегда с `<DIR>`.
-        // Они уже вычищены в Output::cleanup (regex `\.+` по `<DIR>`), повторная
-        // проверка здесь была бы мёртвым кодом.
         $value = (string) \preg_replace_callback(
             '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+)(.+)$/miu',
             static function (array $m) use ($filters, $isMatch, $trim): string {
@@ -426,12 +434,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return true;
     }
 
-    /**
-     * TODO «dir может отдавать кириллицу?» закрыт: на русской Windows `dir`
-     * печатает в OEM (cp866), а не UTF-8 — без `chcp 65001` кириллица в
-     * именах файлов и в заголовках не парсится. `>nul 2>&1` подавляет
-     * служебный вывод `chcp` («Active code page: 65001»).
-     */
     private function runDir(string $pathToDir): Output
     {
         if ('Windows' !== PHP_OS_FAMILY) {

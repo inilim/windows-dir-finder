@@ -19,7 +19,7 @@ final class DirParser
      *
      * @return Entry[]
      */
-    static function parse(Output $output, string $root): array
+    static function parse(Output $output, string $searchDir): array
     {
         $normalize = Path::__asClosure('normalize');
         /** @var \Closure(string): string $normalize */
@@ -27,8 +27,8 @@ final class DirParser
         $trim = LarStr::__asClosure('trim');
         /** @var \Closure(string): string $trim */
 
-        $root = $normalize($root);
-        $currentDir = $root;
+        $searchDir = $normalize($searchDir);
+        $currentDir = $searchDir;
         $entries = [];
 
         foreach (Obj::stringAndSeparatorGenerator($output->value, "\n") as $line) {
@@ -60,7 +60,7 @@ final class DirParser
             $modifiedAt = self::parseDateTime($date, $time);
             $path = self::joinPath($currentDir, $name);
 
-            $entries[] = \DIClass(Entry::class, [$path, $name, $isDir, $size, $modifiedAt, $root]);
+            $entries[] = \DIClass(Entry::class, [$path, $name, $isDir, $size, $modifiedAt, $searchDir]);
         }
 
         return $entries;

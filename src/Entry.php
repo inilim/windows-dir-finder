@@ -12,7 +12,7 @@ final readonly class Entry
         public bool $isDir,
         public ?int $size,
         public ?\DateTimeImmutable $modifiedAt,
-        public string $root,
+        public string $searchDir,
     ) {}
 
     function isFile(): bool
@@ -51,18 +51,18 @@ final readonly class Entry
     }
 
     /**
-     * Глубина относительно корня поиска: корень = 0, прямые потомки = 1, и т.д.
+     * Глубина относительно директории поиска: корень = 0, прямые потомки = 1, и т.д.
      */
     function getDepth(): int
     {
-        $root = \strtr(\rtrim($this->root, '\\/'), '\\', '/');
+        $searchDir = \strtr(\rtrim($this->searchDir, '\\/'), '\\', '/');
         $path = \strtr(\rtrim($this->path, '\\/'), '\\', '/');
 
-        if ($root === $path) {
+        if ($searchDir === $path) {
             return 0;
         }
 
-        $prefix = $root . '/';
+        $prefix = $searchDir . '/';
 
         if (!\str_starts_with($path, $prefix)) {
             return 0;
