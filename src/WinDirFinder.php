@@ -541,7 +541,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $isMatch = Str::__asClosure('isMatch');
 
         return static function (SplFileInfo $SplFileInfo) use ($regexes, $negate, $field, $isMatch): bool {
-            $value = 'name' === $field ? $SplFileInfo->name : $SplFileInfo->path;
+            $value = 'name' === $field ? $SplFileInfo->filename : $SplFileInfo->pathname;
             $matched = false;
 
             foreach ($regexes as $regex) {
@@ -619,7 +619,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         // Извлекает оператор сравнения (>=, <=, >, <, ==, =, !=) и числовое значение из строки размера
-        if (!Str::isMatch('/^(>=|<=|>|<|==|=|!=)?\s*(.+)$/', $expression, $m)) {
+        if (1 !== \preg_match('/^(>=|<=|>|<|==|=|!=)?\s*(.+)$/', $expression, $m)) {
             throw Obj::sprintfInvalidArgumentException('Invalid size expression: %s', [$size]);
         }
 
@@ -648,7 +648,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private function parseSizeValue(string $value): int
     {
         // Парсит значение размера с опциональным суффиксом (K, M, G, T) и "B" (например, "10M", "1.5 GB")
-        if (!Str::isMatch('/^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
+        if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
             throw Obj::sprintfInvalidArgumentException('Invalid size value: %s', [$value]);
         }
 
