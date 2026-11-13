@@ -14,10 +14,8 @@ use Inilim\Tool\Path;
 final class DirParser
 {
     /**
-     * Обходит вывод `dir` один раз через ленивый генератор — без
-     * материализации массива строк. Для рекурсивного `/s` по большому
-     * дереву вывод может быть в десятки МБ, и `explode` раздул бы пик
-     * памяти в 2–3 раза только ради одного прохода.
+     * Один проход по выводу `dir` через ленивый генератор — без материализации
+     * массива строк (для рекурсивного `/s` вывод может быть в десятки МБ).
      *
      * @return Entry[]
      */
@@ -33,11 +31,7 @@ final class DirParser
         $currentDir = $root;
         $entries = [];
 
-        // $output не делаем unset: генератор уже захватил строку (COW),
-        // обёртка Output всё равно доживёт до конца метода.
         foreach (Obj::stringAndSeparatorGenerator($output->value, "\n") as $line) {
-            // Заголовок группы: "Directory of D:\path" на английской Windows,
-            // "Содержимое папки D:\path" на русской.
             if (1 === \preg_match('/^[ \t]*(?:Directory of|Содержимое папки)[ \t]+(.+?)[ \t]*$/ui', $line, $m)) {
                 $currentDir = $normalize($trim($m[1]));
                 continue;
@@ -73,43 +67,54 @@ final class DirParser
     }
 
     /**
-     * `dir` печатает дату/время в формате системной локали. Поддерживаем
-     * основные варианты: `dd.mm.yyyy` (русская), `mm/dd/yyyy` с 12-часовым
-     * временем (американская), а также ISO-подобный `yyyy-mm-dd`.
+     * Формат даты/времени `dir` зависит от локали. Перебор форматов неоднозначен:
+     * `11/12/2026` успешно парсится и как `m/d/Y`, и как `d/m/Y`. Поэтому базовый
+     * формат выбираем по признакам: AM/PM → US `m/d/Y`; `.` → `d.m.Y`; `/` без
+     * AM/PM → `d/m/Y`; `-` → `Y-m-d`. Секунды (`:s`) — по факту наличия в строке.
      */
     private static function parseDateTime(string $date, string $time): ?\DateTimeImmutable
     {
         $trim = LarStr::__asClosure('trim');
         /** @var \Closure(string): string $trim */
 
+        $date = $trim($date);
         $time = \preg_replace('/[ \t]+/', ' ', $trim($time)) ?? $trim($time);
-        $input = $trim($date) . ' ' . $time;
 
-        $formats = [
-            'd.m.Y H:i',
-            'd.m.Y H:i:s',
-            'd.m.y H:i',
-            'd.m.y H:i:s',
-            'd.m.Y g:i A',
-            'm/d/Y H:i',
-            'm/d/Y g:i A',
-        ];
+        $upperTime = \strtoupper($time);
+        $hasAmPm = \str_contains($upperTime, 'AM') || \str_contains($upperTime, 'PM');
 
-        foreach ($formats as $format) {
-            $dateTime = \DateTimeImmutable::createFromFormat('!' . $format, $input);
-
-            if (!($dateTime instanceof \DateTimeImmutable)) {
-                continue;
-            }
-
-            $errors = \DateTimeImmutable::getLastErrors();
-
-            if (false === $errors || (0 === $errors['warning_count'] && 0 === $errors['error_count'])) {
-                return $dateTime;
-            }
+        if ($hasAmPm) {
+            $base = 'm/d/Y g:i';
+            $suffix = ' A';
+        } elseif (\str_contains($date, '.')) {
+            $base = 'd.m.Y H:i';
+            $suffix = '';
+        } elseif (\str_contains($date, '/')) {
+            $base = 'd/m/Y H:i';
+            $suffix = '';
+        } elseif (\str_contains($date, '-')) {
+            $base = 'Y-m-d H:i';
+            $suffix = '';
+        } else {
+            return null;
         }
 
-        return null;
+        $hasSeconds = 1 === \preg_match('/:\d{2}:\d{2}/', $time);
+        $format = $base . ($hasSeconds ? ':s' : '') . $suffix;
+
+        $dateTime = \DateTimeImmutable::createFromFormat('!' . $format, $date . ' ' . $time);
+
+        if (!($dateTime instanceof \DateTimeImmutable)) {
+            return null;
+        }
+
+        $errors = \DateTimeImmutable::getLastErrors();
+
+        if (false !== $errors && (0 !== $errors['warning_count'] || 0 !== $errors['error_count'])) {
+            return null;
+        }
+
+        return $dateTime;
     }
 
     private static function joinPath(string $dir, string $name): string

@@ -50,6 +50,9 @@ final readonly class Entry
         return $this->modifiedAt;
     }
 
+    /**
+     * Глубина относительно корня поиска: корень = 0, прямые потомки = 1, и т.д.
+     */
     function getDepth(): int
     {
         $root = \strtr(\rtrim($this->root, '\\/'), '\\', '/');
@@ -71,6 +74,6 @@ final readonly class Entry
             return 0;
         }
 
-        return \substr_count($relative, '/');
+        return \substr_count($relative, '/') + 1;
     }
 }

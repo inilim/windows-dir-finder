@@ -53,12 +53,32 @@ final class Output
 
         $regexes[] = '/^[ \t]+/m';
 
-        $regexes[] = \sprintf('/^\d+[ \t]+%s.*$/mi', $quote('Dir(s)'));
-        $regexes[] = \sprintf('/^%s.*$/mi', $quote('Total Files'));
-        $regexes[] = \sprintf('/^%s.*$/mi', $quote('Volume Serial'));
-        $regexes[] = \sprintf('/^%s.*$/mi', $quote('Volume in drive'));
+        $regexes[] = \sprintf(
+            '/^\d+[ \t]+(?:%s|%s).*$/miu',
+            $quote('File(s)'),
+            $quote('файлов')
+        );
+        $regexes[] = \sprintf(
+            '/^\d+[ \t]+(?:%s|%s).*$/miu',
+            $quote('Dir(s)'),
+            $quote('папок')
+        );
+        $regexes[] = \sprintf(
+            '/^(?:%s|%s).*$/miu',
+            $quote('Total Files'),
+            $quote('Всего файлов')
+        );
+        $regexes[] = \sprintf(
+            '/^(?:%s|%s).*$/miu',
+            $quote('Volume Serial'),
+            $quote('Серийный номер тома')
+        );
+        $regexes[] = \sprintf(
+            '/^(?:%s|%s).*$/miu',
+            $quote('Volume in drive'),
+            $quote('Том в устройстве')
+        );
         $regexes[] = \sprintf('/^.*[ \t]+%s[ \t]+\.+[ \t]*$/mi', $quote('<DIR>'));
-        $regexes[] = \sprintf('/^\d+[ \t]+%s.*$/mi', $quote('File(s)'));
 
         $value = (string) \preg_replace($regexes, '', $value);
         $this->cleanEmptyLine($value);

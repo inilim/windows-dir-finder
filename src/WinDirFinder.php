@@ -354,7 +354,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             return;
         }
 
-        $filters = &$this->nameFilters;
+        $filters = $this->nameFilters;
 
         $isMatch = Str::__asClosure('isMatch');
         /** @var \Closure(string,string): bool $isMatch */
@@ -365,8 +365,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $value = &$output->value;
 
         $value = (string) \preg_replace_callback(
-            '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+)(.+)$/mi',
-            static function (array $m) use (&$filters, $isMatch, $trim): string {
+            '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+)(.+)$/miu',
+            static function (array $m) use ($filters, $isMatch, $trim): string {
                 $name = $trim($m[2]);
 
                 if ('' === $name) {
@@ -415,7 +415,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         $flags = '/s /-c /a /t:w';
-        $command = \sprintf('dir "%s" %s', $root, $flags);
+        $command = \sprintf('chcp 65001 >nul 2>&1 & dir "%s" %s', $root, $flags);
 
         $process = Process::fromShellCommandline($command);
         $process->setTimeout(null);
@@ -643,10 +643,20 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return false !== $last && $last > 0;
     }
 
+    /**
+     * Glob → regex в стиле Symfony Finder:
+     *  - `**` — любая глубина (включая пустой сегмент);
+     *  - `*`  — любые символы, кроме `/`;
+     *  - `?`  — один символ, кроме `/`.
+     */
     private static function globToRegex(string $glob): string
     {
         $regex = \preg_quote($glob, '#');
-        $regex = \str_replace(['\*', '\?'], ['.*', '.'], $regex);
+        $regex = \str_replace(
+            ['\*\*', '\*', '\?'],
+            ['.*', '[^/]*', '[^/]'],
+            $regex
+        );
 
         return '#^' . $regex . '$#';
     }
