@@ -13,17 +13,18 @@ final class DirParser
      */
     static function parse(string $output, string $root): array
     {
-        $root = self::normalizePath($root);
+        $root = WinDirFinder::normalizePath($root);
         $currentDir = $root;
         /** @var Entry[] $entries */
         $entries = [];
         /** @var string[] $lines */
-        $lines = preg_split('/\R/', $output) ?: [];
+        $lines = \preg_split('/\R/', $output) ?: [];
 
+        /** @var callable(string): string $trim */
         $trim = LarStr::__asClosure('trim');
         foreach ($lines as $line) {
             if (\preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/i', $line, $m) === 1) {
-                $currentDir = self::normalizePath($trim($m[1]));
+                $currentDir = WinDirFinder::normalizePath($trim($m[1]));
                 continue;
             }
 
@@ -37,7 +38,7 @@ final class DirParser
                 continue;
             }
 
-            $isDir = \strtoupper($m[3]) === '<DIR>';
+            $isDir = '<DIR>' === \strtoupper($m[3]);
             $size = $isDir ? null : (int) \preg_replace('/\D+/', '', $m[3]);
             $modifiedAt = self::parseDateTime($m[1], $m[2]);
             $path = self::joinPath($currentDir, $name);
@@ -78,7 +79,7 @@ final class DirParser
                     $date . ' ' . $time
                 );
 
-                if (!$dateTime instanceof \DateTimeImmutable) {
+                if (!($dateTime instanceof \DateTimeImmutable)) {
                     continue;
                 }
 
@@ -104,19 +105,5 @@ final class DirParser
         }
 
         return $dir . '\\' . $name;
-    }
-
-    private static function normalizePath(string $path): string
-    {
-        $path = \str_replace('/', '\\', $path);
-        $path = \preg_replace('/\\\\+/', '\\\\', $path) ?? $path;
-
-        if (\preg_match('/^([A-Za-z]):\\\\?$/', $path, $m) === 1) {
-            return $m[1] . ':\\';
-        }
-
-        $trimmed = \rtrim($path, '\\');
-
-        return '' === $trimmed ? '\\' : $trimmed;
     }
 }

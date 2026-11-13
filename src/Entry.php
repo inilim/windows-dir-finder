@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
-use DateTimeImmutable;
 use Inilim\Tool\LarStr;
 
 final readonly class Entry
@@ -14,7 +13,7 @@ final readonly class Entry
         public string $name,
         public bool $isDir,
         public ?int $size,
-        public ?DateTimeImmutable $modifiedAt,
+        public ?\DateTimeImmutable $modifiedAt,
         public string $root,
     ) {}
 
@@ -48,7 +47,7 @@ final readonly class Entry
         return $this->modifiedAt?->getTimestamp();
     }
 
-    function getModifiedAt(): ?DateTimeImmutable
+    function getModifiedAt(): ?\DateTimeImmutable
     {
         return $this->modifiedAt;
     }
