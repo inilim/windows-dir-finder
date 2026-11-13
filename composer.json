@@ -32,7 +32,8 @@
     "require": {
         "php": "^8.4 | ^8.5 | ^8.6",
         "inilim/tools": "^0.1",
-        "symfony/process": "^8.1"
+        "symfony/process": "^8.1",
+        "inilim/di": "^0.1.20261105"
     },
     "config": {
         "platform": {
