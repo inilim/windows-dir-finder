@@ -1,2 +1,9 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+/tests export-ignore
+/.git* export-ignore
+/cli-tools export-ignore
+
+# files
+/phpstan.neon export-ignore
+/phpstan.neon.dist export-ignore
+/phpunit.xml.dist export-ignore
+/README.md export-ignore
