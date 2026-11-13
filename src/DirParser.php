@@ -9,6 +9,7 @@ use Inilim\Tool\Obj;
 
 /**
  * @internal \Inilim\WinDirFinder
+ * TODO почему статика? сделай обычный класс, тестировать со статикой то как
  */
 final class DirParser
 {

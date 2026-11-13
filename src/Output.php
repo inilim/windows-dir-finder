@@ -6,6 +6,7 @@ namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Str;
+use Inilim\WinDirFinder\Tool;
 
 /**
  * @internal \Inilim\WinDirFinder
@@ -35,17 +36,13 @@ final class Output
 
         $value = &$this->value;
         $value = (string) \preg_replace($regexes, '', $value);
-        $this->cleanEmptyLine($value);
+        Tool::cleanEmptyLine($value);
         $value = LarStr::trim($value);
 
         return $this;
     }
 
-    private function cleanEmptyLine(string &$value): void
-    {
-        // Удаляет строки, которые содержат только пробельные символы и перенос строки
-        $value = (string) \preg_replace('/^[ \t]*\R/m', '', $value);
-    }
+
 
     private function cleanup(string &$value): void
     {
@@ -94,7 +91,7 @@ final class Output
         $regexes[] = \sprintf('/^.*[ \t]+%s[ \t]+\.+[ \t]*$/mi', $quote('<DIR>'));
 
         $value = (string) \preg_replace($regexes, '', $value);
-        $this->cleanEmptyLine($value);
+        Tool::cleanEmptyLine($value);
 
         $value = LarStr::trim($value);
     }

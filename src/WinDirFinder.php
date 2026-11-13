@@ -10,6 +10,7 @@ use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
 use Inilim\Tool\Str;
+use Inilim\WinDirFinder\Tool;
 use Symfony\Component\Process\Process;
 
 /**
@@ -422,9 +423,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $value
         );
 
-        // Удаляет пустые строки (состоящие только из пробелов/табуляций и переноса строки), 
-        // которые могли образоваться после удаления отфильтрованных записей
-        $value = (string) \preg_replace('/^[ \t]*\R/m', '', $value);
+        Tool::cleanEmptyLine($value);
         $value = $trim($value);
     }
 
