@@ -477,7 +477,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             };
         }
 
-        if (\preg_match('/^(>=|<=|>|<|==|=|!=)?\s*(.+)$/', $expression, $m) !== 1) {
+        if (1 !== \preg_match('/^(>=|<=|>|<|==|=|!=)?\s*(.+)$/', $expression, $m)) {
             throw \DIClass(\InvalidArgumentException::class, [\sprintf('Invalid size expression: %s', $size)]);
         }
 
@@ -502,7 +502,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     private static function parseSizeValue(string $value): int
     {
-        if (\preg_match('/^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m) !== 1) {
+        if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
             throw \DIClass(\InvalidArgumentException::class, [\sprintf('Invalid size value: %s', $value)]);
         }
 
@@ -546,7 +546,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     private function assertRegex(string $regex): void
     {
-        if (@\preg_match($regex, '') === false) {
+        if (false === @\preg_match($regex, '')) {
             throw \DIClass(\InvalidArgumentException::class, [\sprintf('Invalid regular expression: %s', $regex)]);
         }
     }
@@ -581,7 +581,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $path = \strtr($path, ['/' => '\\']);
         $path = \preg_replace('/\\\\+/', '\\\\', $path) ?? $path;
 
-        if (\preg_match('/^([A-Za-z]):\\\\?$/', $path, $m) === 1) {
+        if (1 === \preg_match('/^([A-Za-z]):\\\\?$/', $path, $m)) {
             return $m[1] . ':\\';
         }
 

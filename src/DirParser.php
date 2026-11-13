@@ -23,12 +23,12 @@ final class DirParser
         /** @var callable(string): string $trim */
         $trim = LarStr::__asClosure('trim');
         foreach ($lines as $line) {
-            if (\preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/i', $line, $m) === 1) {
+            if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/i', $line, $m)) {
                 $currentDir = WinDirFinder::normalizePath($trim($m[1]));
                 continue;
             }
 
-            if (\preg_match('/^\s*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?)\s+(<DIR>|\d[\d,\.]*)\s+(.+?)\s*$/i', $line, $m) !== 1) {
+            if (1 !== \preg_match('/^\s*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?)\s+(<DIR>|\d[\d,\.]*)\s+(.+?)\s*$/i', $line, $m)) {
                 continue;
             }
 
