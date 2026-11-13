@@ -7,7 +7,6 @@ namespace Inilim\WinDirFinder;
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
-use Inilim\Tool\VD;
 
 /**
  * @internal \Inilim\WinDirFinder
@@ -15,9 +14,11 @@ use Inilim\Tool\VD;
 final class DirParser
 {
     /**
+     * @param null|callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool $preAccept
+     * @param null|callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool $postAccept
      * @return Entry[]
      */
-    static function parse(Output $output, string $root): array
+    static function parse(Output $output, string $root, ?callable $preAccept = null, ?callable $postAccept = null): array
     {
         $normalize = Path::__asClosure('normalize');
         /** @var callable(string): string $normalize */
@@ -32,16 +33,11 @@ final class DirParser
         /** @var callable(string): string $trim */
 
         foreach ($iterator as $line) {
-
-            VD::dd($line);
-
-            // Handle directory header
             if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/ui', $line, $m)) {
                 $currentDir = $normalize($trim($m[1]));
                 continue;
             }
 
-            // Try to match entry line: date, time, rest
             if (1 !== \preg_match('/^\s*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?)\s+(.+)$/i', $line, $m)) {
                 continue;
             }
@@ -50,7 +46,6 @@ final class DirParser
             $time = $m[2];
             $rest = $m[3];
 
-            // Parse the rest: either <DIR> or size, then name
             if (1 !== \preg_match('/^\s*(<DIR>|\d+)\s+(.+)$/i', $rest, $m2)) {
                 continue;
             }
@@ -63,11 +58,29 @@ final class DirParser
                 continue;
             }
 
-            $modifiedAt = self::parseDateTime($date, $time);
             $path = self::joinPath($currentDir, $name);
 
-            $entries[] = $entry = \DIClass(Entry::class, [$path, $name, $isDir, $size, $modifiedAt, $root]);
-            VD::de($entry);
+            /** @var array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable} $ctx */
+            $ctx = [
+                'path' => $path,
+                'name' => $name,
+                'isDir' => $isDir,
+                'size' => $size,
+                'modifiedAt' => null,
+            ];
+
+            if (null !== $preAccept && !$preAccept($ctx)) {
+                continue;
+            }
+
+            $modifiedAt = self::parseDateTime($date, $time);
+            $ctx['modifiedAt'] = $modifiedAt;
+
+            if (null !== $postAccept && !$postAccept($ctx)) {
+                continue;
+            }
+
+            $entries[] = \DIClass(Entry::class, [$path, $name, $isDir, $size, $modifiedAt, $root]);
         }
 
         return $entries;
@@ -75,7 +88,6 @@ final class DirParser
 
     private static function parseDateTime(string $date, string $time): ?\DateTimeImmutable
     {
-
         $trim = LarStr::__asClosure('trim');
         /** @var callable(string): string $trim */
 
