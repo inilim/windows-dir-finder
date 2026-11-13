@@ -6,7 +6,6 @@ namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Path;
-use Inilim\Tool\VD;
 
 /**
  * @internal \Inilim\WinDirFinder
@@ -29,27 +28,37 @@ final class DirParser
 
         /** @var callable(string): string $trim */
         $trim = LarStr::__asClosure('trim');
+
         foreach ($lines as $line) {
+            // Handle directory header
             if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/ui', $line, $m)) {
                 $currentDir = $normalize($trim($m[1]));
                 continue;
             }
 
-            // VD::de($line);
-
-            if (1 !== \preg_match('/^\s*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?)\s+(<DIR>|\d[\d,\.]*)\s+(.+?)\s*$/i', $line, $m)) {
+            // Try to match entry line: date, time, rest
+            if (1 !== \preg_match('/^\s*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?)\s+(.+)$/i', $line, $m)) {
                 continue;
             }
 
-            $name = $trim($m[4]);
+            $date = $m[1];
+            $time = $m[2];
+            $rest = $m[3];
+
+            // Parse the rest: either <DIR> or size, then name
+            if (1 !== \preg_match('/^\s*(<DIR>|\d+)\s+(.+)$/i', $rest, $m2)) {
+                continue;
+            }
+
+            $isDir = '<DIR>' === \strtoupper($m2[1]);
+            $size = $isDir ? null : (int) $m2[1];
+            $name = $trim($m2[2]);
 
             if ('' === $name || '.' === $name || '..' === $name) {
                 continue;
             }
 
-            $isDir = '<DIR>' === \strtoupper($m[3]);
-            $size = $isDir ? null : (int) \preg_replace('/\D+/', '', $m[3]);
-            $modifiedAt = self::parseDateTime($m[1], $m[2]);
+            $modifiedAt = self::parseDateTime($date, $time);
             $path = self::joinPath($currentDir, $name);
 
             $entries[] = \DIClass(Entry::class, [$path, $name, $isDir, $size, $modifiedAt, $root]);
