@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use DateTimeImmutable;
-use LarStr;
+use Inilim\Tool\LarStr;
 
 final readonly class Entry
 {
@@ -16,8 +16,7 @@ final readonly class Entry
         public ?int $size,
         public ?DateTimeImmutable $modifiedAt,
         public string $root,
-    ) {
-    }
+    ) {}
 
     function isFile(): bool
     {
@@ -56,20 +55,20 @@ final readonly class Entry
 
     function getDepth(): int
     {
-        $root = rtrim($this->root, '\\/');
-        $path = rtrim($this->path, '\\/');
+        $root = \rtrim($this->root, '\\/');
+        $path = \rtrim($this->path, '\\/');
 
         if ($path === $root) {
             return 0;
         }
 
-        $relative = substr($path, strlen($root));
+        $relative = \substr($path, \strlen($root));
         $relative = LarStr::trim($relative, '\\/');
 
         if ('' === $relative) {
             return 0;
         }
 
-        return substr_count($relative, '\\') + 1;
+        return \substr_count($relative, '\\') + 1;
     }
 }
