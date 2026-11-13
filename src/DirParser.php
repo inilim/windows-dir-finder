@@ -31,9 +31,7 @@ final class DirParser
 
         foreach ($iterator as $line) {
             // Ищет строку заголовка директории: "Directory of D:\path\to\dir"
-            if (!Str::isMatch('/^[ \t]*(?:Directory of)[ \t]+(.+?)[ \t]*$/ui', $line, $m)) {
-                // Если это не заголовок директории, пытаемся распарсить как запись файла/папки
-            } else {
+            if (1 === \preg_match('/^\s*(?:Directory of)\s+(.+?)\s*$/ui', $line, $m)) {
                 $currentDir = $trim($m[1]);
                 continue;
             }
@@ -42,7 +40,7 @@ final class DirParser
             // 1. Дата: dd.mm.yyyy | dd.mm.yy | dd/mm/yyyy | yyyy-mm-dd
             // 2. Время: H:i или g:i, опционально секунды :ss и AM/PM
             // 3. Остаток строки (размер/<DIR> и имя файла)
-            if (!Str::isMatch('/^[ \t]*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]+(\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:[AP]M)?)[ \t]+(.+)$/i', $line, $m)) {
+            if (1 !== \preg_match('/^\s*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?)\s+(.+)$/i', $line, $m)) {
                 continue;
             }
 
@@ -51,7 +49,7 @@ final class DirParser
             $rest = $m[3];
 
             // Ищет размер (число) или "<DIR>" и имя файла/папки в остатке строки
-            if (!Str::isMatch('/^[ \t]*(<DIR>|\d+)[ \t]+(.+)$/i', $rest, $m2)) {
+            if (1 !== \preg_match('/^\s*(<DIR>|\d+)\s+(.+)$/i', $rest, $m2)) {
                 continue;
             }
 
@@ -79,7 +77,7 @@ final class DirParser
         /** @var \Closure(string): string $trim */
 
         $date = $trim($date);
-        $time = \preg_replace('/[ \t]+/', ' ', $trim($time)) ?? $trim($time);
+        $time = \preg_replace('/\s+/', ' ', $trim($time)) ?? $trim($time);
         $upperTime = \strtoupper($time);
         $hasAmPm = \str_contains($upperTime, 'AM') || \str_contains($upperTime, 'PM');
 
@@ -100,7 +98,7 @@ final class DirParser
         }
 
         // Проверяет наличие секунд в строке времени (паттерн ":ss")
-        $hasSeconds = Str::isMatch('/:\d{2}:\d{2}/', $time);
+        $hasSeconds = 1 === \preg_match('/:\d{2}:\d{2}/', $time);
         $format = $base . ($hasSeconds ? ':s' : '') . $suffix;
 
         $dateTime = \DateTimeImmutable::createFromFormat('!' . $format, $date . ' ' . $time);
