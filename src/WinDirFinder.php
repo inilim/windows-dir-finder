@@ -35,6 +35,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private array $dirs = [];
 
+    // TODO мне больше нравится как в symfony mode и константы
     private ?bool $filesOnly = null;
 
     private bool $ignoreDotFiles = true;
@@ -188,7 +189,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function modifiedAfter(\DateTimeInterface|string $date): self
     {
-        $dateTime = self::toDateTime($date);
+        $dateTime = $this->toDateTime($date);
 
         $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
             && $entry->modifiedAt > $dateTime;
@@ -198,7 +199,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function modifiedBefore(\DateTimeInterface|string $date): self
     {
-        $dateTime = self::toDateTime($date);
+        $dateTime = $this->toDateTime($date);
 
         $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
             && $entry->modifiedAt < $dateTime;
@@ -208,8 +209,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function modifiedBetween(\DateTimeInterface|string $from, \DateTimeInterface|string $to): self
     {
-        $fromDateTime = self::toDateTime($from);
-        $toDateTime = self::toDateTime($to);
+        $fromDateTime = $this->toDateTime($from);
+        $toDateTime = $this->toDateTime($to);
 
         $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
             && $entry->modifiedAt >= $fromDateTime
@@ -562,8 +563,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $from = LarStr::trim($from);
             $to = LarStr::trim($to);
 
-            $min = '' === $from ? null : self::parseSizeValue($from);
-            $max = '' === $to ? null : self::parseSizeValue($to);
+            $min = '' === $from ? null : $this->parseSizeValue($from);
+            $max = '' === $to ? null : $this->parseSizeValue($to);
 
             return static function (Entry $entry) use ($min, $max): bool {
                 if (null === $entry->size) {
@@ -588,7 +589,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         $operator = '' === $m[1] ? '=' : $m[1];
-        $value = self::parseSizeValue($m[2]);
+        $value = $this->parseSizeValue($m[2]);
 
         return static function (Entry $entry) use ($operator, $value): bool {
             if (null === $entry->size) {
@@ -606,7 +607,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         };
     }
 
-    private static function parseSizeValue(string $value): int
+    private function parseSizeValue(string $value): int
     {
         // Парсит значение размера с опциональным суффиксом (K, M, G, T) и "B" (например, "10M", "1.5 GB")
         if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)[ \t]*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
@@ -627,14 +628,14 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return (int) \round($number * $factor);
     }
 
-    private static function toDateTime(\DateTimeInterface|string $date): \DateTimeImmutable
+    private function toDateTime(\DateTimeInterface|string $date): \DateTimeImmutable
     {
         if ($date instanceof \DateTimeImmutable) {
             return $date;
         }
 
         if ($date instanceof \DateTimeInterface) {
-            return \DateTimeImmutable::createFromInterface($date);
+            return \DIClass(\DateTimeImmutable::class)::createFromInterface($date);
         }
 
         return \DIClass(\DateTimeImmutable::class, [$date]);
@@ -642,13 +643,13 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     private function toRegex(string $pattern): string
     {
-        if (self::looksLikeRegex($pattern)) {
+        if ($this->looksLikeRegex($pattern)) {
             $this->assertRegex($pattern);
 
             return $pattern;
         }
 
-        return self::globToRegex($pattern);
+        return $this->globToRegex($pattern);
     }
 
     private function assertRegex(string $regex): void
@@ -658,7 +659,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
     }
 
-    private static function looksLikeRegex(string $pattern): bool
+    private function looksLikeRegex(string $pattern): bool
     {
         if ('' === $pattern) {
             return false;
@@ -684,11 +685,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      *  - `*`  — любые символы, кроме `/`;
      *  - `?`  — один символ, кроме `/`.
      */
-    private static function globToRegex(string $glob): string
+    private function globToRegex(string $pattern): string
     {
         // Экранирует все специальные символы в glob-паттерне для использования в регулярном выражении
-        $regex = \preg_quote($glob, '#');
-        
+        $regex = \preg_quote($pattern, '#');
+
         // Заменяет экранированные glob-символы на их regex-эквиваленты:
         // \*\* -> .* (любая глубина вложенности)
         // \*   -> [^/]* (любые символы, кроме разделителя путей)

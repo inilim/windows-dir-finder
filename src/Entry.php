@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
+// TODO Почему Entry когда как в symfony/finder это SplFileInfo?
+// Мы же можем обернуть оригинальный SplFileInfo и переопределить методы
 final readonly class Entry
 {
     function __construct(
@@ -27,11 +29,13 @@ final readonly class Entry
 
     function getPathname(): string
     {
+        // TODO почему тут path? а в методе pathname
         return $this->path;
     }
 
     function getFilename(): string
     {
+        // TODO почему тут name? а в методе filename
         return $this->name;
     }
 
@@ -55,6 +59,7 @@ final readonly class Entry
      */
     function getDepth(): int
     {
+        // TODO что тут происходит аааааа?, у нас всегда классические пути "/" мы же это гарантируем в output
         $searchDir = \strtr(\rtrim($this->searchDir, '\\/'), '\\', '/');
         $path = \strtr(\rtrim($this->path, '\\/'), '\\', '/');
 

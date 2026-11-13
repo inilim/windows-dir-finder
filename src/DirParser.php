@@ -6,7 +6,6 @@ namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
-use Inilim\Tool\Path;
 
 /**
  * @internal \Inilim\WinDirFinder
@@ -21,21 +20,17 @@ final class DirParser
      */
     static function parse(Output $output, string $searchDir): array
     {
-        $normalize = Path::__asClosure('normalize');
-        /** @var \Closure(string): string $normalize */
-
         $trim = LarStr::__asClosure('trim');
         /** @var \Closure(string): string $trim */
 
-        $searchDir = $normalize($searchDir);
         $currentDir = $searchDir;
         $entries = [];
         $iterator = Obj::stringAndSeparatorGenerator($output->value, "\n");
-        unset($output);
+        unset($output); // free ram
         foreach ($iterator as $line) {
             // Ищет строку заголовка директории: "Directory of D:\path\to\dir"
             if (1 === \preg_match('/^[ \t]*(?:Directory of)[ \t]+(.+?)[ \t]*$/ui', $line, $m)) {
-                $currentDir = $normalize($trim($m[1]));
+                $currentDir = $trim($m[1]);
                 continue;
             }
 

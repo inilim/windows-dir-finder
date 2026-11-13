@@ -7,6 +7,9 @@ namespace Inilim\WinDirFinder;
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Str;
 
+/**
+ * @internal \Inilim\WinDirFinder
+ */
 final class Output
 {
     public string $value;
@@ -50,6 +53,8 @@ final class Output
             return \preg_quote($str, '/');
         };
 
+        // TODO почему во всем проекте в регулярках есть "[ \t]+"?? почему не "\s+" утилита не отдает табуляцию
+
         $regexes = [];
 
         // Удаляет начальные пробелы в каждой строке
@@ -60,31 +65,31 @@ final class Output
             '/^\d+[ \t]+(?:%s).*$/mi',
             $quote('File(s)')
         );
-        
+
         // Удаляет итоговую строку вида "   15 Dir(s)  152400809984 bytes free"
         $regexes[] = \sprintf(
             '/^\d+[ \t]+(?:%s).*$/mi',
             $quote('Dir(s)')
         );
-        
+
         // Удаляет строку заголовка итогов вида "Total Files Listed:"
         $regexes[] = \sprintf(
             '/^(?:%s).*$/mi',
             $quote('Total Files')
         );
-        
+
         // Удаляет строку серийного номера тома вида "Volume Serial Number is 823A-1B19"
         $regexes[] = \sprintf(
             '/^(?:%s).*$/mi',
             $quote('Volume Serial')
         );
-        
+
         // Удаляет строку имени тома вида "Volume in drive D is Новый том"
         $regexes[] = \sprintf(
             '/^(?:%s).*$/mi',
             $quote('Volume in drive')
         );
-        
+
         // Удаляет служебные строки текущей директории и родительской (<DIR> . и <DIR> ..)
         $regexes[] = \sprintf('/^.*[ \t]+%s[ \t]+\.+[ \t]*$/mi', $quote('<DIR>'));
 
