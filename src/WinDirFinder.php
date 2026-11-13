@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\Check;
-use Inilim\Tool\File;
 use Inilim\Tool\FS;
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
 use Inilim\Tool\Str;
+use Inilim\Tool\VD;
 use Symfony\Component\Process\Process;
 
 /**
@@ -354,8 +354,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         $flags = '/s /-c /a /t:w';
-        $command = \sprintf('dir "%s" %s', \escapeshellarg($root), $flags);
+        $command = \sprintf('dir "%s" %s', $root, $flags);
 
+        // VD::de($command);
         $process = Process::fromShellCommandline($command);
         $process->setTimeout(null);
         $process->run();
@@ -366,7 +367,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             if ('' === $error) {
                 $error = LarStr::trim($process->getOutput());
             }
-
+            // VD::dde($command);
             throw Obj::sprintfRuntimeException(
                 'DIR command failed for "%s": %s',
                 [
@@ -545,7 +546,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     private function assertRegex(string $regex): void
     {
-        if (Check::patternRegex($regex)) {
+        if (!Check::patternRegex($regex)) {
             throw Obj::sprintfInvalidArgumentException('Invalid regular expression: %s', [$regex]);
         }
     }
