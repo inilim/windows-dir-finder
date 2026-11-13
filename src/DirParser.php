@@ -31,6 +31,7 @@ final class DirParser
         /** @var \Closure(string): string $trim */
 
         foreach ($iterator as $line) {
+            // TODO утилита dir может отдавать кирилицу?
             if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/ui', $line, $m)) {
                 $currentDir = $normalize($trim($m[1]));
                 continue;
@@ -73,6 +74,9 @@ final class DirParser
         $date = $trim($date);
         $time = \preg_replace('/\s+/', ' ', $trim($time)) ?? $trim($time);
 
+
+        // TODO утилита dir что может выдавать разные форматы времени???
+        // зачем такой лютая страховка?
         $dateFormats = [
             'd.m.Y',
             'd/m/Y',

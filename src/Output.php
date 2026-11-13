@@ -12,13 +12,13 @@ final class Output
     public string $value;
 
     function __construct(
-        string $output,
+        string $value,
     ) {
-        $output = Str::unixNewLines($output, "\n");
-        $output = LarStr::trim($output);
-        $output = \strtr($output, ['\\' => '/']);
-        $output = self::cleanup($output);
-        $this->value = $output;
+        $value = Str::unixNewLines($value, "\n");
+        $value = LarStr::trim($value);
+        $value = \strtr($value, ['\\' => '/']);
+        $this->cleanup($value);
+        $this->value = $value;
     }
 
     /**
@@ -30,33 +30,37 @@ final class Output
             return $this;
         }
 
-        $value = (string) \preg_replace($regexes, '', $this->value);
-        $value = (string) \preg_replace('/^[ \t]*\R/m', '', $value);
-        $this->value = LarStr::trim($value);
+        $value = &$this->value;
+        $value = (string) \preg_replace($regexes, '', $value);
+        $this->cleanEmptyLine($value);
+        $value = LarStr::trim($value);
 
         return $this;
     }
 
-    private static function cleanup(string $output): string
+    private function cleanEmptyLine(string &$value): void
     {
-        /** @var \Closure(string): string $quote */
+        $value = (string) \preg_replace('/^[ \t]*\R/m', '', $value);
+    }
+
+    private function cleanup(string &$value): void
+    {
         $quote = static function (string $str): string {
             return \preg_quote($str, '/');
         };
 
-        /** @var string[] $regexes */
         $regexes = [];
 
         // remove start space
         $regexes[] = '/^\s+/mi';
 
-        //   503 Dir(s)    152803270656 bytes free
+        // 503 Dir(s)    152803270656 bytes free
         $regexes[] = \sprintf('/^\d+\s%s.*$/mi', $quote('Dir(s)'));
         // Total Files Listed:
         $regexes[] = \sprintf('/^%s.*$/mi', $quote('Total Files'));
-        //  Volume Serial Number is 823A-9B10
+        // Volume Serial Number is 823A-9B10
         $regexes[] = \sprintf('/^%s.*$/mi', $quote('Volume Serial'));
-        //  Volume in drive D is Новый том
+        // Volume in drive D is Новый том
         $regexes[] = \sprintf('/^%s.*$/mi', $quote('Volume in drive'));
         // <DIR>          .
         // <DIR>          ..
@@ -64,9 +68,9 @@ final class Output
         // 4 File(s)         17595 bytes
         $regexes[] = \sprintf('/^\d+\s%s.*$/mi', $quote('File(s)'));
 
-        $output = (string) \preg_replace($regexes, '', $output);
-        $output = (string) \preg_replace('/^[ \t]*\R/m', '', $output);
+        $value = (string) \preg_replace($regexes, '', $value);
+        $this->cleanEmptyLine($value);
 
-        return LarStr::trim($output);
+        $value = LarStr::trim($value);
     }
 }

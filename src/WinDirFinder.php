@@ -17,6 +17,7 @@ use Symfony\Component\Process\Process;
  */
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
+    // TODO что входит в эту регулярку?
     private const ENTRY_LINE_PREFIX = '\s*(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?\s+';
 
     /**
@@ -38,7 +39,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     /**
      * Фильтры уровня Entry (применяются к уже созданным Entry).
      *
-     * @var \Closure(Entry): bool[]
+     * @var \Closure[]
      */
     private array $entryFilters = [];
 
@@ -289,6 +290,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $roots = $this->roots;
 
         if ([] === $roots) {
+            // TODO getcwd это еще зачем? нету директорий значит пустой итератор или исключение
             $cwd = \getcwd();
 
             if (false === $cwd) {
@@ -298,7 +300,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $roots[] = Path::normalize($cwd);
         }
 
-        /** @var string[] $outputRegexes */
         $outputRegexes = $this->buildOutputRegexes();
         $acceptEntry = $this->acceptEntry(...);
 
@@ -310,7 +311,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         foreach ($roots as $root) {
             $output = $this->runDir($root);
             $output->filter($outputRegexes);
-            $output->value = $this->applyNameFilters($output->value);
+            $this->applyNameFilters($output);
 
             foreach (DirParser::parse($output, $root) as $entry) {
                 $key = \strtolower($entry->path);
@@ -344,7 +345,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function buildOutputRegexes(): array
     {
-        /** @var string[] $regexes */
         $regexes = [];
 
         if (true === $this->filesOnly) {
@@ -360,32 +360,35 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return $regexes;
     }
 
-    private function applyNameFilters(string $output): string
+    private function applyNameFilters(Output $output): void
     {
         if ([] === $this->nameFilters) {
-            return $output;
+            return;
         }
 
-        /** @var array<int,array{regexes:string[],negate:bool}> $filters */
-        $filters = $this->nameFilters;
+        $filters = &$this->nameFilters;
 
-        /** @var \Closure(string,string): bool $isMatch */
         $isMatch = Str::__asClosure('isMatch');
+        /** @var \Closure(string,string): bool $isMatch */
 
-        $output = (string) \preg_replace_callback(
+        $trim = LarStr::__asClosure('trim');
+        /** @var \Closure(string): string $trim */
+
+        $value = &$output->value;
+
+        $value = (string) \preg_replace_callback(
             '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)\s+)(.+)$/mi',
-            static function (array $m) use ($filters, $isMatch): string {
-                $name = LarStr::trim($m[2]);
+            static function (array $m) use (&$filters, $isMatch, $trim): string {
+                $name = $trim($m[2]);
 
+                // TODO откуда эти точки?
                 if ('' === $name || '.' === $name || '..' === $name) {
                     return '';
                 }
 
-                /** @var array{regexes:string[],negate:bool} $filter */
                 foreach ($filters as $filter) {
                     $matched = false;
 
-                    /** @var string $regex */
                     foreach ($filter['regexes'] as $regex) {
                         if ($isMatch($regex, $name)) {
                             $matched = true;
@@ -400,17 +403,15 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
                 return $m[0];
             },
-            $output
+            $value
         );
 
-        $output = (string) \preg_replace('/^[ \t]*\R/m', '', $output);
-
-        return LarStr::trim($output);
+        $value = (string) \preg_replace('/^[ \t]*\R/m', '', $value);
+        $value = $trim($value);
     }
 
     private function acceptEntry(Entry $entry): bool
     {
-        /** @var \Closure(Entry): bool $filter */
         foreach ($this->entryFilters as $filter) {
             if (!$filter($entry)) {
                 return false;
@@ -458,7 +459,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function makeNameFilter(string|array $patterns, bool $negate, bool $regexOnly): array
     {
-        /** @var string[] $regexes */
         $regexes = [];
 
         foreach ((array) $patterns as $pattern) {
@@ -497,7 +497,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function makeEntryMatchFilter(string|array $patterns, bool $negate, bool $regexOnly, string $field, string $label): \Closure
     {
-        /** @var string[] $regexes */
         $regexes = [];
 
         foreach ((array) $patterns as $pattern) {
