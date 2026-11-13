@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
+use Inilim\Tool\Path;
 
 final class DirParser
 {
@@ -13,7 +14,7 @@ final class DirParser
      */
     static function parse(string $output, string $root): array
     {
-        $root = WinDirFinder::normalizePath($root);
+        $root = Path::normalize($root);
         $currentDir = $root;
         /** @var Entry[] $entries */
         $entries = [];
@@ -23,8 +24,8 @@ final class DirParser
         /** @var callable(string): string $trim */
         $trim = LarStr::__asClosure('trim');
         foreach ($lines as $line) {
-            if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/i', $line, $m)) {
-                $currentDir = WinDirFinder::normalizePath($trim($m[1]));
+            if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+(.+?)\s*$/ui', $line, $m)) {
+                $currentDir = Path::normalize($trim($m[1]));
                 continue;
             }
 

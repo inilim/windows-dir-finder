@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
+use Inilim\Tool\Check;
+use Inilim\Tool\File;
 use Inilim\Tool\FS;
 use Inilim\Tool\LarStr;
+use Inilim\Tool\Obj;
+use Inilim\Tool\Path;
 use Inilim\Tool\Str;
 use Symfony\Component\Process\Process;
 
@@ -42,24 +46,16 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         foreach ((array) $dirs as $dir) {
             if (!\is_string($dir) || '' === $dir) {
-                throw new \InvalidArgumentException('Directory path must be a non-empty string.');
+                throw Obj::sprintfInvalidArgumentException('Directory path must be a non-empty string.');
             }
 
-            $path = \realpath($dir);
+            $path = Path::realPath($dir);
 
-            if (false === $path) {
-                if (!FS::isDir($dir)) {
-                    throw new \InvalidArgumentException(\sprintf('Directory does not exist: %s', $dir));
-                }
-
-                $path = $dir;
+            if (null === $path || !FS::isDir($path)) {
+                throw Obj::sprintfInvalidArgumentException('Directory does not exist: %s', [$dir]);
             }
 
-            if (!FS::isDir($path)) {
-                throw new \InvalidArgumentException(\sprintf('Path is not a directory: %s', $path));
-            }
-
-            $this->roots[] = self::normalizePath($path);
+            $this->roots[] = Path::normalize($path);
         }
 
         return $this;
@@ -286,10 +282,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $cwd = \getcwd();
 
             if (false === $cwd) {
-                throw new \RuntimeException('Unable to determine current directory.');
+                throw Obj::sprintfRuntimeException('Unable to determine current directory.');
             }
 
-            $roots[] = self::normalizePath($cwd);
+            $roots[] = Path::normalize($cwd);
         }
 
         /** @var Entry[] $entries */
@@ -354,11 +350,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private function runDir(string $root): string
     {
         if ('Windows' !== PHP_OS_FAMILY) {
-            throw new \RuntimeException('WinDirFinder supports Windows only.');
+            throw Obj::sprintfInvalidArgumentException('WinDirFinder supports Windows only.');
         }
 
         $flags = '/s /-c /a /t:w';
-        $command = \sprintf('dir %s %s', \escapeshellarg($root), $flags);
+        $command = \sprintf('dir "%s" %s', \escapeshellarg($root), $flags);
 
         $process = Process::fromShellCommandline($command);
         $process->setTimeout(null);
@@ -371,11 +367,13 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                 $error = LarStr::trim($process->getOutput());
             }
 
-            throw new \RuntimeException(\sprintf(
+            throw Obj::sprintfRuntimeException(
                 'DIR command failed for "%s": %s',
-                $root,
-                '' === $error ? 'unknown error' : $error
-            ));
+                [
+                    $root,
+                    '' === $error ? 'unknown error' : $error
+                ]
+            );
         }
 
         return $process->getOutput();
@@ -411,7 +409,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
         foreach ((array) $patterns as $pattern) {
             if (!\is_string($pattern) || '' === $pattern) {
-                throw new \InvalidArgumentException(\sprintf('%s pattern must be a non-empty string.', $label));
+                throw Obj::sprintfInvalidArgumentException('%s pattern must be a non-empty string.', [$label]);
             }
 
             if ($regexOnly) {
@@ -423,15 +421,16 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         if ([] === $regexes) {
-            throw new \InvalidArgumentException(\sprintf('At least one %s pattern is required.', \strtolower($label)));
+            throw Obj::sprintfInvalidArgumentException('At least one %s pattern is required.', [\strtolower($label)]);
         }
 
         return static function (Entry $entry) use ($regexes, $negate, $field): bool {
             $value = 'name' === $field ? $entry->name : $entry->path;
             $matched = false;
 
+            $isMatch = Str::__asClosure('isMatch');
             foreach ($regexes as $regex) {
-                if (Str::isMatch($regex, $value)) {
+                if ($isMatch($regex, $value)) {
                     $matched = true;
                     break;
                 }
@@ -478,7 +477,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         if (1 !== \preg_match('/^(>=|<=|>|<|==|=|!=)?\s*(.+)$/', $expression, $m)) {
-            throw new \InvalidArgumentException(\sprintf('Invalid size expression: %s', $size));
+            throw Obj::sprintfInvalidArgumentException('Invalid size expression: %s', [$size]);
         }
 
         $operator = '' === $m[1] ? '=' : $m[1];
@@ -503,7 +502,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private static function parseSizeValue(string $value): int
     {
         if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
-            throw new \InvalidArgumentException(\sprintf('Invalid size value: %s', $value));
+            throw Obj::sprintfInvalidArgumentException('Invalid size value: %s', [$value]);
         }
 
         $number = (float) $m[1];
@@ -546,8 +545,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     private function assertRegex(string $regex): void
     {
-        if (false === @\preg_match($regex, '')) {
-            throw new \InvalidArgumentException(\sprintf('Invalid regular expression: %s', $regex));
+        if (Check::patternRegex($regex)) {
+            throw Obj::sprintfInvalidArgumentException('Invalid regular expression: %s', [$regex]);
         }
     }
 
@@ -574,19 +573,5 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $regex = \str_replace(['\*', '\?'], ['.*', '.'], $regex);
 
         return '#^' . $regex . '$#';
-    }
-
-    static function normalizePath(string $path): string
-    {
-        $path = \strtr($path, ['/' => '\\']);
-        $path = \preg_replace('/\\\\+/', '\\\\', $path) ?? $path;
-
-        if (1 === \preg_match('/^([A-Za-z]):\\\\?$/', $path, $m)) {
-            return $m[1] . ':\\';
-        }
-
-        $trimmed = \rtrim($path, '\\');
-
-        return '' === $trimmed ? '\\' : $trimmed;
     }
 }
