@@ -42,21 +42,21 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         foreach ((array) $dirs as $dir) {
             if (!\is_string($dir) || '' === $dir) {
-                throw \DIClass(\InvalidArgumentException::class, ['Directory path must be a non-empty string.']);
+                throw new \InvalidArgumentException('Directory path must be a non-empty string.');
             }
 
             $path = \realpath($dir);
 
             if (false === $path) {
                 if (!FS::isDir($dir)) {
-                    throw \DIClass(\InvalidArgumentException::class, [\sprintf('Directory does not exist: %s', $dir)]);
+                    throw new \InvalidArgumentException(\sprintf('Directory does not exist: %s', $dir));
                 }
 
                 $path = $dir;
             }
 
             if (!FS::isDir($path)) {
-                throw \DIClass(\InvalidArgumentException::class, [\sprintf('Path is not a directory: %s', $path)]);
+                throw new \InvalidArgumentException(\sprintf('Path is not a directory: %s', $path));
             }
 
             $this->roots[] = self::normalizePath($path);
@@ -286,7 +286,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $cwd = \getcwd();
 
             if (false === $cwd) {
-                throw \DIClass(\RuntimeException::class, ['Unable to determine current directory.']);
+                throw new \RuntimeException('Unable to determine current directory.');
             }
 
             $roots[] = self::normalizePath($cwd);
@@ -354,7 +354,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private function runDir(string $root): string
     {
         if ('Windows' !== PHP_OS_FAMILY) {
-            throw \DIClass(\RuntimeException::class, ['WinDirFinder supports Windows only.']);
+            throw new \RuntimeException('WinDirFinder supports Windows only.');
         }
 
         $flags = '/s /-c /a /t:w';
@@ -371,11 +371,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                 $error = LarStr::trim($process->getOutput());
             }
 
-            throw \DIClass(\RuntimeException::class, [\sprintf(
+            throw new \RuntimeException(\sprintf(
                 'DIR command failed for "%s": %s',
                 $root,
                 '' === $error ? 'unknown error' : $error
-            )]);
+            ));
         }
 
         return $process->getOutput();
@@ -411,7 +411,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
         foreach ((array) $patterns as $pattern) {
             if (!\is_string($pattern) || '' === $pattern) {
-                throw \DIClass(\InvalidArgumentException::class, [\sprintf('%s pattern must be a non-empty string.', $label)]);
+                throw new \InvalidArgumentException(\sprintf('%s pattern must be a non-empty string.', $label));
             }
 
             if ($regexOnly) {
@@ -423,7 +423,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         if ([] === $regexes) {
-            throw \DIClass(\InvalidArgumentException::class, [\sprintf('At least one %s pattern is required.', \strtolower($label))]);
+            throw new \InvalidArgumentException(\sprintf('At least one %s pattern is required.', \strtolower($label)));
         }
 
         return static function (Entry $entry) use ($regexes, $negate, $field): bool {
@@ -478,7 +478,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         if (1 !== \preg_match('/^(>=|<=|>|<|==|=|!=)?\s*(.+)$/', $expression, $m)) {
-            throw \DIClass(\InvalidArgumentException::class, [\sprintf('Invalid size expression: %s', $size)]);
+            throw new \InvalidArgumentException(\sprintf('Invalid size expression: %s', $size));
         }
 
         $operator = '' === $m[1] ? '=' : $m[1];
@@ -503,7 +503,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private static function parseSizeValue(string $value): int
     {
         if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
-            throw \DIClass(\InvalidArgumentException::class, [\sprintf('Invalid size value: %s', $value)]);
+            throw new \InvalidArgumentException(\sprintf('Invalid size value: %s', $value));
         }
 
         $number = (float) $m[1];
@@ -547,7 +547,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private function assertRegex(string $regex): void
     {
         if (false === @\preg_match($regex, '')) {
-            throw \DIClass(\InvalidArgumentException::class, [\sprintf('Invalid regular expression: %s', $regex)]);
+            throw new \InvalidArgumentException(\sprintf('Invalid regular expression: %s', $regex));
         }
     }
 
