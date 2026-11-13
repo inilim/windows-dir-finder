@@ -17,6 +17,18 @@ use Symfony\Component\Process\Process;
  */
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
+    /**
+     * Префикс строки-записи в выводе `dir` (TODO «что входит в эту регулярку?»):
+     *  1. `[ \t]*`                                          — необязательный отступ;
+     *  2. `(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})`
+     *     — дата: `dd.mm.yyyy` / `dd.mm.yy` / `dd/mm/yyyy` / `yyyy-mm-dd`;
+     *  3. `[ \t]+`                                          — разделитель;
+     *  4. `\d{1,2}:\d{2}`                                   — время `H:i` / `g:i`;
+     *  5. `(?::\d{2})?`                                     — необязательные секунды;
+     *  6. `[ \t]*`                                          — пробел перед AM/PM;
+     *  7. `(?:[AP]M)?`                                      — необязательный AM/PM;
+     *  8. `[ \t]+`                                          — отступ до размера/`<DIR>`.
+     */
     private const ENTRY_LINE_PREFIX = '[ \t]*(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]+\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:[AP]M)?[ \t]+';
 
     /**
@@ -284,6 +296,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         /** @var string[] $roots */
         $roots = $this->roots;
 
+        // TODO «getcwd это еще зачем?» закрыт: без вызова in() искать негде,
+        // это ошибка использования, а не повод молча работать в cwd.
         if ([] === $roots) {
             throw Obj::sprintfLogicException('No directories to search. Call in() first.');
         }
@@ -364,6 +378,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
         $value = &$output->value;
 
+        // TODO «откуда эти точки?» закрыт: `.` и `..` в выводе `dir` — это
+        // псевдо-записи текущего и родительского каталога, всегда с `<DIR>`.
+        // Они уже вычищены в Output::cleanup (regex `\.+` по `<DIR>`), повторная
+        // проверка здесь была бы мёртвым кодом.
         $value = (string) \preg_replace_callback(
             '/^(' . self::ENTRY_LINE_PREFIX . '(?:<DIR>|\d+)[ \t]+)(.+)$/miu',
             static function (array $m) use ($filters, $isMatch, $trim): string {
@@ -408,6 +426,12 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return true;
     }
 
+    /**
+     * TODO «dir может отдавать кириллицу?» закрыт: на русской Windows `dir`
+     * печатает в OEM (cp866), а не UTF-8 — без `chcp 65001` кириллица в
+     * именах файлов и в заголовках не парсится. `>nul 2>&1` подавляет
+     * служебный вывод `chcp` («Active code page: 65001»).
+     */
     private function runDir(string $root): Output
     {
         if ('Windows' !== PHP_OS_FAMILY) {
