@@ -6,7 +6,7 @@ namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
-use Inilim\Tool\Str;
+use Inilim\WinDirFinder\SplFileInfo;
 
 /**
  * @internal \Inilim\WinDirFinder
@@ -121,8 +121,8 @@ final class DirParser
      */
     private function joinPath(string $dir, string $name): string
     {
-        $dir = \rtrim($dir, '\\/');
-        $name = \ltrim($name, '\\/');
+        $dir = \rtrim($dir, '/');
+        $name = \ltrim($name, '/');
 
         if ('' === $dir) {
             return $name;

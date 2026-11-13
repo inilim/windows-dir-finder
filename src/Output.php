@@ -6,6 +6,7 @@ namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Str;
+use Inilim\Tool\VD;
 use Inilim\WinDirFinder\Tool;
 
 /**
@@ -24,6 +25,7 @@ final class Output
 
         $this->cleanup($value);
         $this->value = $value;
+        // VD::de($this->value);
     }
 
     /**

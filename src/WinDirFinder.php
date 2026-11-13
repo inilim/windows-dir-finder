@@ -7,9 +7,11 @@ namespace Inilim\WinDirFinder;
 use Inilim\Tool\Check;
 use Inilim\Tool\FS;
 use Inilim\Tool\LarStr;
+use Inilim\Tool\Num;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
 use Inilim\Tool\Str;
+use Inilim\Tool\VD;
 use Inilim\WinDirFinder\SplFileInfo;
 use Inilim\WinDirFinder\Tool;
 use Symfony\Component\Process\Process;
@@ -21,47 +23,52 @@ use Symfony\Component\Process\Process;
  */
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
-    public const MODE_FILES_AND_DIRS = 0;
-    public const MODE_ONLY_FILES = 1;
-    public const MODE_ONLY_DIRS = 2;
+    private const
+        // BITS
+        REVERSE_SORTING = 1 << 4,
+        IGNORE_DOT_FILES = 1 << 3,
+        ONLY_DIRS = 1 << 2,
+        ONLY_FILES = 1 << 1,
+        FILES_AND_DIRS = 1 << 0,
+        // Other
 
-    /**
-     * Префикс строки-записи в выводе `dir` для матчинга строк файлов и папок:
-     *  1. `\s*`                                          — необязательный начальный отступ;
-     *  2. `(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})` — дата (dd.mm.yyyy, dd/mm/yyyy, yyyy-mm-dd);
-     *  3. `\s+`                                          — разделитель;
-     *  4. `\d{1,2}:\d{2}`                                   — время (H:i или g:i);
-     *  5. `(?::\d{2})?`                                     — опциональные секунды (:ss);
-     *  6. `\s*`                                          — пробел перед AM/PM;
-     *  7. `(?:[AP]M)?`                                      — опциональный индикатор AM/PM;
-     *  8. `\s+`                                          — отступ до размера или <DIR>.
-     */
-    private const SplFileInfo_LINE_PREFIX = '\s*(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?\s+';
+        /**
+         * Префикс строки-записи в выводе `dir` для матчинга строк файлов и папок:
+         *  1. `(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})` — дата (dd.mm.yyyy, dd/mm/yyyy, yyyy-mm-dd);
+         *  2. `\s+`                                          — разделитель;
+         *  3. `\d{1,2}:\d{2}`                                   — время (H:i или g:i);
+         *  4. `\s+`                                          — отступ до размера или <DIR>.
+         */
+        LINE_PREFIX = '(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+\d{1,2}:\d{2}\s+'
+        // 
+    ;
 
     /**
      * @var string[]
      */
     private array $dirs = [];
 
-    private int $mode = self::MODE_FILES_AND_DIRS;
-    private bool $ignoreDotFiles = true;
+    private int $mode = 0;
 
     /**
-     * @var array<int,array{regexes:string[],negate:bool}>
+     * @var array<int,array{regexes:string[],not:bool}>
      */
     private array $nameFilters = [];
 
     /**
      * @var \Closure[]
      */
-    private array $SplFileInfoFilters = [];
+    private array $objFilters = [];
 
     /**
      * @var null|\Closure(SplFileInfo, SplFileInfo): int
      */
     private ?\Closure $sort = null;
 
-    private bool $reverseSorting = false;
+    function __construct()
+    {
+        $this->mode |= self::FILES_AND_DIRS;
+    }
 
     /**
      * Устанавливает директории для поиска.
@@ -92,7 +99,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function files(): self
     {
-        $this->mode = self::MODE_ONLY_FILES;
+        $this->mode &= ~(self::FILES_AND_DIRS | self::ONLY_DIRS);
+        $this->mode |= self::ONLY_FILES;
         return $this;
     }
 
@@ -101,7 +109,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function directories(): self
     {
-        $this->mode = self::MODE_ONLY_DIRS;
+        $this->mode &= ~(self::FILES_AND_DIRS | self::ONLY_FILES);
+        $this->mode |= self::ONLY_DIRS;
         return $this;
     }
 
@@ -110,7 +119,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function ignoreDotFiles(bool $ignore = true): self
     {
-        $this->ignoreDotFiles = $ignore;
+        $this->mode = $ignore
+            ? $this->mode | self::IGNORE_DOT_FILES
+            : $this->mode & ~self::IGNORE_DOT_FILES;
         return $this;
     }
 
@@ -165,7 +176,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function path(string|array $patterns): self
     {
-        $this->SplFileInfoFilters[] = $this->makePathFilter($patterns, false);
+        $this->objFilters[] = $this->makePathFilter($patterns, false, false);
         return $this;
     }
 
@@ -176,7 +187,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notPath(string|array $patterns): self
     {
-        $this->SplFileInfoFilters[] = $this->makePathFilter($patterns, true);
+        $this->objFilters[] = $this->makePathFilter($patterns, true, false);
         return $this;
     }
 
@@ -187,7 +198,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function pathRegex(string|array $regexps): self
     {
-        $this->SplFileInfoFilters[] = $this->makePathFilter($regexps, false, true);
+        $this->objFilters[] = $this->makePathFilter($regexps, false, true);
         return $this;
     }
 
@@ -198,7 +209,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notPathRegex(string|array $regexps): self
     {
-        $this->SplFileInfoFilters[] = $this->makePathFilter($regexps, true, true);
+        $this->objFilters[] = $this->makePathFilter($regexps, true, true);
         return $this;
     }
 
@@ -207,7 +218,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function size(string|int $size): self
     {
-        $this->SplFileInfoFilters[] = $this->makeSizeFilter($size);
+        $this->objFilters[] = $this->makeSizeFilter($size);
         return $this;
     }
 
@@ -217,7 +228,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function modifiedAfter(\DateTimeInterface|string $date): self
     {
         $dateTime = $this->toDateTime($date);
-        $this->SplFileInfoFilters[] = static fn(SplFileInfo $SplFileInfo): bool => null !== $SplFileInfo->modifiedAt
+        $this->objFilters[] = static fn(SplFileInfo $SplFileInfo): bool => null !== $SplFileInfo->modifiedAt
             && $SplFileInfo->modifiedAt > $dateTime;
         return $this;
     }
@@ -228,7 +239,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function modifiedBefore(\DateTimeInterface|string $date): self
     {
         $dateTime = $this->toDateTime($date);
-        $this->SplFileInfoFilters[] = static fn(SplFileInfo $SplFileInfo): bool => null !== $SplFileInfo->modifiedAt
+        $this->objFilters[] = static fn(SplFileInfo $SplFileInfo): bool => null !== $SplFileInfo->modifiedAt
             && $SplFileInfo->modifiedAt < $dateTime;
         return $this;
     }
@@ -240,7 +251,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         $fromDateTime = $this->toDateTime($from);
         $toDateTime = $this->toDateTime($to);
-        $this->SplFileInfoFilters[] = static fn(SplFileInfo $SplFileInfo): bool => null !== $SplFileInfo->modifiedAt
+        $this->objFilters[] = static fn(SplFileInfo $SplFileInfo): bool => null !== $SplFileInfo->modifiedAt
             && $SplFileInfo->modifiedAt >= $fromDateTime
             && $SplFileInfo->modifiedAt <= $toDateTime;
         return $this;
@@ -292,9 +303,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     /**
      * Инвертирует порядок сортировки.
      */
-    function reverseSorting(): self
+    function reverseSorting(bool $reverse = true): self
     {
-        $this->reverseSorting = !$this->reverseSorting;
+        $this->mode = $reverse
+            ? $this->mode | self::REVERSE_SORTING
+            : $this->mode & ~self::REVERSE_SORTING;
         return $this;
     }
 
@@ -303,7 +316,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function getIterator(): \Traversable
     {
-        if (null !== $this->sort || $this->reverseSorting) {
+        if (null !== $this->sort || ($this->mode & self::REVERSE_SORTING)) {
             return \DIClass(\ArrayIterator::class, [$this->resolve()]);
         }
 
@@ -312,7 +325,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function count(): int
     {
-        if (null !== $this->sort || $this->reverseSorting) {
+        if (null !== $this->sort || ($this->mode & self::REVERSE_SORTING)) {
             return \count($this->resolve());
         }
 
@@ -346,7 +359,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             \usort($entries, $this->sort);
         }
 
-        if ($this->reverseSorting) {
+        if (($this->mode & self::REVERSE_SORTING)) {
             $entries = \array_reverse($entries);
         }
 
@@ -370,25 +383,28 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         /** @var array<string, true> $seen */
         $seen = [];
 
+        $parser = \DIClass(DirParser::class);
         foreach ($dirs as $pathToDir) {
             $output = $this->runDir($pathToDir);
+            VD::de($outputRegexes);
             $output->filter($outputRegexes);
             $this->applyNameFilters($output);
+            // VD::dde($output);
 
-            foreach (\DIClass(DirParser::class)->parse($output, $pathToDir) as $SplFileInfo) {
-                $key = \strtolower($SplFileInfo->pathname);
+            foreach ($parser->parse($output, $pathToDir) as $spl) {
+                $key = \strtolower($spl->pathname);
 
                 if (isset($seen[$key])) {
                     continue;
                 }
 
-                if (!$acceptSplFileInfo($SplFileInfo)) {
+                if (!$acceptSplFileInfo($spl)) {
                     continue;
                 }
 
                 $seen[$key] = true;
 
-                yield $SplFileInfo;
+                yield $spl;
             }
         }
     }
@@ -400,17 +416,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         $regexes = [];
 
-        if (self::MODE_ONLY_FILES === $this->mode) {
-            // Исключает строки с папками (содержащие <DIR>), оставляя только файлы
-            $regexes[] = '/^' . self::SplFileInfo_LINE_PREFIX . '<DIR>\s+.*$/mi';
-        } elseif (self::MODE_ONLY_DIRS === $this->mode) {
-            // Исключает строки с файлами (содержащие размер-число), оставляя только папки
-            $regexes[] = '/^' . self::SplFileInfo_LINE_PREFIX . '\d+\s+.*$/mi';
-        }
-
-        if ($this->ignoreDotFiles) {
+        if ($this->mode & self::IGNORE_DOT_FILES) {
             // Исключает скрытые файлы/папки, начинающиеся с точки (например, .git, .env)
-            $regexes[] = '/^' . self::SplFileInfo_LINE_PREFIX . '(?:<DIR>|\d+)\s+\.[^\r\n]*$/mi';
+            $regexes[] = '/^' . self::LINE_PREFIX . '(?:<DIR>|\d+)\s+\.[^\r\n]*$/mi';
         }
 
         return $regexes;
@@ -431,7 +439,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $value = &$output->value;
         $value = (string) \preg_replace_callback(
             // Выделяет префикс строки (дата+время+размер) и захватывает имя файла/папки в конце строки для фильтрации
-            '/^(' . self::SplFileInfo_LINE_PREFIX . '(?:<DIR>|\d+)\s+)(.+)$/miu',
+            '/^(' . self::LINE_PREFIX . '(?:<DIR>|\d+)\s+)(.+)$/miu',
             static function (array $m) use ($filters, $isMatch, $trim): string {
                 $name = $trim($m[2]);
 
@@ -449,7 +457,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                         }
                     }
 
-                    if ($filter['negate'] ? $matched : !$matched) {
+                    if ($filter['not'] ? $matched : !$matched) {
                         return '';
                     }
                 }
@@ -466,10 +474,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     /**
      * Проверяет, проходит ли запись все установленные фильтры.
      */
-    private function acceptSplFileInfo(SplFileInfo $SplFileInfo): bool
+    private function acceptSplFileInfo(SplFileInfo $spl): bool
     {
-        foreach ($this->SplFileInfoFilters as $filter) {
-            if (!$filter($SplFileInfo)) {
+        foreach ($this->objFilters as $filter) {
+            if (!$filter($spl)) {
                 return false;
             }
         }
@@ -483,9 +491,22 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
         }
 
-        $flags = '/s /-c /a /t:w';
+        $a_flag = match (true) {
+            $this->mode & self::ONLY_DIRS => '/ad',
+            $this->mode & self::ONLY_FILES => '/a-d',
+            $this->mode & self::FILES_AND_DIRS => '/a', // показать все файлы, включая скрытые и системные.
+        };
+
+        $flags = [
+            '/s', // рекурсивно
+            // '/b', // упрощенный формат списка
+            '/-c', // убирает пробельный разделитель в числах "17 595 bytes" > "17595 bytes"
+            $a_flag,
+            '/t:w', // Дата последней записи
+        ];
+        $flags = \implode(' ', $flags);
         $command = \sprintf('dir "%s" %s', $pathToDir, $flags);
-        $process = \DIClass(Process::class, [$command, null]);
+        $process = \DIClass(Process::class, [[]])::fromShellCommandline($command);
         $process->setTimeout(null);
         $process->run();
 
@@ -510,13 +531,13 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     /**
      * @param string|string[] $patterns
-     * @return array{regexes:string[],negate:bool}
+     * @return array{regexes:string[],not:bool}
      */
-    private function makeNameFilter(string|array $patterns, bool $negate, bool $regexOnly): array
+    private function makeNameFilter(string|array $patterns, bool $not, bool $regexOnly): array
     {
         return [
             'regexes' => $this->compilePatterns($patterns, $regexOnly, 'Name'),
-            'negate' => $negate,
+            'not' => $not,
         ];
     }
 
@@ -524,9 +545,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      * @param string|string[] $patterns
      * @return \Closure(SplFileInfo): bool
      */
-    private function makePathFilter(string|array $patterns, bool $negate, bool $regexOnly = false): \Closure
+    private function makePathFilter(string|array $patterns, bool $not, bool $regexOnly): \Closure
     {
-        return $this->makeSplFileInfoMatchFilter($patterns, $negate, $regexOnly, 'path', 'Path');
+        return $this->makeSplFileInfoMatchFilter($patterns, $not, $regexOnly, 'path', 'Path');
     }
 
     /**
@@ -534,13 +555,13 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      * @param 'name'|'path' $field
      * @return \Closure(SplFileInfo): bool
      */
-    private function makeSplFileInfoMatchFilter(string|array $patterns, bool $negate, bool $regexOnly, string $field, string $label): \Closure
+    private function makeSplFileInfoMatchFilter(string|array $patterns, bool $not, bool $regexOnly, string $field, string $label): \Closure
     {
         $regexes = $this->compilePatterns($patterns, $regexOnly, $label);
         /** @var \Closure(string,string): bool $isMatch */
         $isMatch = Str::__asClosure('isMatch');
 
-        return static function (SplFileInfo $SplFileInfo) use ($regexes, $negate, $field, $isMatch): bool {
+        return static function (SplFileInfo $SplFileInfo) use ($regexes, $not, $field, $isMatch): bool {
             $value = 'name' === $field ? $SplFileInfo->filename : $SplFileInfo->pathname;
             $matched = false;
 
@@ -551,7 +572,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                 }
             }
 
-            return $negate ? !$matched : $matched;
+            return $not ? !$matched : $matched;
         };
     }
 
@@ -714,10 +735,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         // Получает предполагаемый разделитель регулярного выражения (первый символ)
-        $delimiter = $pattern[0];
+        $delimiter = \substr($pattern, 0, 1);
 
         // Если первый символ - буква, цифра или обратный слэш, это не похоже на regex
-        if (\ctype_alnum($delimiter) || '\\' === $delimiter) {
+        if (Num::isNumeric($delimiter) || '\\' === $delimiter) {
             return false;
         }
 
