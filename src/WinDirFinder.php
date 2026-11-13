@@ -27,14 +27,18 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private bool $ignoreDotFiles = true;
 
     /**
-     * @var array<int, callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool>
+     * Фильтры уровня output (применяются к строкам вывода DIR до полного парсинга).
+     *
+     * @var \Closure(string): bool[]
      */
-    private array $preFilters = [];
+    private array $nameLineFilters = [];
 
     /**
-     * @var array<int, callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool>
+     * Фильтры уровня Entry (применяются к уже созданным Entry).
+     *
+     * @var \Closure(Entry): bool[]
      */
-    private array $postFilters = [];
+    private array $entryFilters = [];
 
     /**
      * @var null|\Closure(Entry, Entry): int
@@ -91,7 +95,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function name(string|array $patterns): self
     {
-        $this->preFilters[] = $this->makeNameFilter($patterns, false);
+        $this->nameLineFilters[] = $this->makeNameLineFilter($patterns, false, false);
 
         return $this;
     }
@@ -101,7 +105,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notName(string|array $patterns): self
     {
-        $this->preFilters[] = $this->makeNameFilter($patterns, true);
+        $this->nameLineFilters[] = $this->makeNameLineFilter($patterns, true, false);
 
         return $this;
     }
@@ -111,7 +115,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function nameRegex(string|array $regexps): self
     {
-        $this->preFilters[] = $this->makeNameFilter($regexps, false, true);
+        $this->nameLineFilters[] = $this->makeNameLineFilter($regexps, false, true);
 
         return $this;
     }
@@ -121,7 +125,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notNameRegex(string|array $regexps): self
     {
-        $this->preFilters[] = $this->makeNameFilter($regexps, true, true);
+        $this->nameLineFilters[] = $this->makeNameLineFilter($regexps, true, true);
 
         return $this;
     }
@@ -131,7 +135,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function path(string|array $patterns): self
     {
-        $this->preFilters[] = $this->makePathFilter($patterns, false);
+        $this->entryFilters[] = $this->makePathFilter($patterns, false);
 
         return $this;
     }
@@ -141,7 +145,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notPath(string|array $patterns): self
     {
-        $this->preFilters[] = $this->makePathFilter($patterns, true);
+        $this->entryFilters[] = $this->makePathFilter($patterns, true);
 
         return $this;
     }
@@ -151,7 +155,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function pathRegex(string|array $regexps): self
     {
-        $this->preFilters[] = $this->makePathFilter($regexps, false, true);
+        $this->entryFilters[] = $this->makePathFilter($regexps, false, true);
 
         return $this;
     }
@@ -161,14 +165,14 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notPathRegex(string|array $regexps): self
     {
-        $this->preFilters[] = $this->makePathFilter($regexps, true, true);
+        $this->entryFilters[] = $this->makePathFilter($regexps, true, true);
 
         return $this;
     }
 
     function size(string|int $size): self
     {
-        $this->preFilters[] = $this->makeSizeFilter($size);
+        $this->entryFilters[] = $this->makeSizeFilter($size);
 
         return $this;
     }
@@ -177,8 +181,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         $dateTime = self::toDateTime($date);
 
-        $this->postFilters[] = static fn(array $ctx): bool => null !== $ctx['modifiedAt']
-            && $ctx['modifiedAt'] > $dateTime;
+        $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
+            && $entry->modifiedAt > $dateTime;
 
         return $this;
     }
@@ -187,8 +191,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         $dateTime = self::toDateTime($date);
 
-        $this->postFilters[] = static fn(array $ctx): bool => null !== $ctx['modifiedAt']
-            && $ctx['modifiedAt'] < $dateTime;
+        $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
+            && $entry->modifiedAt < $dateTime;
 
         return $this;
     }
@@ -198,19 +202,19 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $fromDateTime = self::toDateTime($from);
         $toDateTime = self::toDateTime($to);
 
-        $this->postFilters[] = static fn(array $ctx): bool => null !== $ctx['modifiedAt']
-            && $ctx['modifiedAt'] >= $fromDateTime
-            && $ctx['modifiedAt'] <= $toDateTime;
+        $this->entryFilters[] = static fn(Entry $entry): bool => null !== $entry->modifiedAt
+            && $entry->modifiedAt >= $fromDateTime
+            && $entry->modifiedAt <= $toDateTime;
 
         return $this;
     }
 
     /**
-     * @param callable(Entry, Entry): int $callback
+     * @param \Closure(Entry, Entry): int $callback
      */
-    function sort(callable $callback): self
+    function sort(\Closure $callback): self
     {
-        $this->sort = \Closure::fromCallable($callback);
+        $this->sort = $callback;
 
         return $this;
     }
@@ -292,21 +296,25 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $roots[] = Path::normalize($cwd);
         }
 
+        $lineFilter = $this->buildLineFilter();
+        $acceptEntry = $this->acceptEntry(...);
+
         /** @var Entry[] $entries */
         $entries = [];
         /** @var array<string, true> $seen */
         $seen = [];
 
-        $preAccept = $this->acceptPre(...);
-        $postAccept = $this->acceptPost(...);
-
         foreach ($roots as $root) {
             $output = $this->runDir($root);
 
-            foreach (DirParser::parse($output, $root, $preAccept, $postAccept) as $entry) {
+            foreach (DirParser::parse($output, $root, $lineFilter) as $entry) {
                 $key = \strtolower($entry->path);
 
                 if (isset($seen[$key])) {
+                    continue;
+                }
+
+                if (!$acceptEntry($entry)) {
                     continue;
                 }
 
@@ -327,40 +335,60 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @param array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable} $ctx
+     * Собирает единый фильтр уровня output (по строкам).
+     *
+     * @return null|\Closure(string): bool
      */
-    private function acceptPre(array $ctx): bool
+    private function buildLineFilter(): ?\Closure
     {
-        if (true === $this->filesOnly && $ctx['isDir']) {
-            return false;
+        /** @var \Closure(string): bool[] $checks */
+        $checks = [];
+
+        if (true === $this->filesOnly) {
+            $checks[] = static fn(string $line): bool => 1 !== \preg_match('/^\s*\S+\s+\S+\s+<DIR>\s/i', $line);
+        } elseif (false === $this->filesOnly) {
+            $checks[] = static fn(string $line): bool => 1 === \preg_match('/^\s*\S+\s+\S+\s+<DIR>\s/i', $line);
         }
 
-        if (false === $this->filesOnly && !$ctx['isDir']) {
-            return false;
+        if ($this->ignoreDotFiles) {
+            $checks[] = static function (string $line): bool {
+                if (1 !== \preg_match('/\S+\s*$/', $line, $m)) {
+                    return true;
+                }
+
+                return '.' !== $m[0][0];
+            };
         }
 
-        if ($this->ignoreDotFiles && '' !== $ctx['name'] && '.' === $ctx['name'][0]) {
-            return false;
+        foreach ($this->nameLineFilters as $filter) {
+            $checks[] = $filter;
         }
 
-        /** @var callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool $filter */
-        foreach ($this->preFilters as $filter) {
-            if (!$filter($ctx)) {
-                return false;
+        if ([] === $checks) {
+            return null;
+        }
+
+        return static function (string $line) use ($checks): bool {
+            if (1 === \preg_match('/^\s*(?:Directory of|Содержимое папки)\s+/ui', $line)) {
+                return true;
             }
-        }
 
-        return true;
+            /** @var \Closure(string): bool $check */
+            foreach ($checks as $check) {
+                if (!$check($line)) {
+                    return false;
+                }
+            }
+
+            return true;
+        };
     }
 
-    /**
-     * @param array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable} $ctx
-     */
-    private function acceptPost(array $ctx): bool
+    private function acceptEntry(Entry $entry): bool
     {
-        /** @var callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool $filter */
-        foreach ($this->postFilters as $filter) {
-            if (!$filter($ctx)) {
+        /** @var \Closure(Entry): bool $filter */
+        foreach ($this->entryFilters as $filter) {
+            if (!$filter($entry)) {
                 return false;
             }
         }
@@ -402,28 +430,67 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     /**
      * @param string|string[] $patterns
-     * @return callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool
+     * @return \Closure(string): bool
      */
-    private function makeNameFilter(string|array $patterns, bool $negate, bool $regexOnly = false): callable
+    private function makeNameLineFilter(string|array $patterns, bool $negate, bool $regexOnly): \Closure
     {
-        return $this->makeMatchFilter($patterns, $negate, $regexOnly, 'name', 'Name');
+        /** @var string[] $regexes */
+        $regexes = [];
+
+        foreach ((array) $patterns as $pattern) {
+            if (!\is_string($pattern) || '' === $pattern) {
+                throw Obj::sprintfInvalidArgumentException('Name pattern must be a non-empty string.');
+            }
+
+            if ($regexOnly) {
+                $this->assertRegex($pattern);
+                $regexes[] = $pattern;
+            } else {
+                $regexes[] = $this->toRegex($pattern);
+            }
+        }
+
+        if ([] === $regexes) {
+            throw Obj::sprintfInvalidArgumentException('At least one name pattern is required.');
+        }
+
+        /** @var \Closure(string,string): bool $isMatch */
+        $isMatch = Str::__asClosure('isMatch');
+
+        return static function (string $line) use ($regexes, $negate, $isMatch): bool {
+            if (1 !== \preg_match('/\S+\s*$/', $line, $m)) {
+                return true;
+            }
+
+            $name = \rtrim($m[0]);
+            $matched = false;
+
+            foreach ($regexes as $regex) {
+                if ($isMatch($regex, $name)) {
+                    $matched = true;
+                    break;
+                }
+            }
+
+            return $negate ? !$matched : $matched;
+        };
     }
 
     /**
      * @param string|string[] $patterns
-     * @return callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool
+     * @return \Closure(Entry): bool
      */
-    private function makePathFilter(string|array $patterns, bool $negate, bool $regexOnly = false): callable
+    private function makePathFilter(string|array $patterns, bool $negate, bool $regexOnly = false): \Closure
     {
-        return $this->makeMatchFilter($patterns, $negate, $regexOnly, 'path', 'Path');
+        return $this->makeEntryMatchFilter($patterns, $negate, $regexOnly, 'path', 'Path');
     }
 
     /**
      * @param string|string[] $patterns
      * @param 'name'|'path' $field
-     * @return callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool
+     * @return \Closure(Entry): bool
      */
-    private function makeMatchFilter(string|array $patterns, bool $negate, bool $regexOnly, string $field, string $label): callable
+    private function makeEntryMatchFilter(string|array $patterns, bool $negate, bool $regexOnly, string $field, string $label): \Closure
     {
         /** @var string[] $regexes */
         $regexes = [];
@@ -445,11 +512,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             throw Obj::sprintfInvalidArgumentException('At least one %s pattern is required.', [\strtolower($label)]);
         }
 
-        /** @var callable(string,string): bool $isMatch */
+        /** @var \Closure(string,string): bool $isMatch */
         $isMatch = Str::__asClosure('isMatch');
 
-        return static function (array $ctx) use ($regexes, $negate, $field, $isMatch): bool {
-            $value = 'name' === $field ? $ctx['name'] : $ctx['path'];
+        return static function (Entry $entry) use ($regexes, $negate, $field, $isMatch): bool {
+            $value = 'name' === $field ? $entry->name : $entry->path;
             $matched = false;
 
             foreach ($regexes as $regex) {
@@ -464,12 +531,12 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @return callable(array{path:string,name:string,isDir:bool,size:?int,modifiedAt:?\DateTimeImmutable}): bool
+     * @return \Closure(Entry): bool
      */
-    private function makeSizeFilter(string|int $size): callable
+    private function makeSizeFilter(string|int $size): \Closure
     {
         if (\is_int($size)) {
-            return static fn(array $ctx): bool => $ctx['size'] === $size;
+            return static fn(Entry $entry): bool => $entry->size === $size;
         }
 
         $expression = LarStr::trim($size);
@@ -482,18 +549,16 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $min = '' === $from ? null : self::parseSizeValue($from);
             $max = '' === $to ? null : self::parseSizeValue($to);
 
-            return static function (array $ctx) use ($min, $max): bool {
-                $entrySize = $ctx['size'];
-
-                if (null === $entrySize) {
+            return static function (Entry $entry) use ($min, $max): bool {
+                if (null === $entry->size) {
                     return false;
                 }
 
-                if (null !== $min && $entrySize < $min) {
+                if (null !== $min && $entry->size < $min) {
                     return false;
                 }
 
-                if (null !== $max && $entrySize > $max) {
+                if (null !== $max && $entry->size > $max) {
                     return false;
                 }
 
@@ -508,20 +573,18 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $operator = '' === $m[1] ? '=' : $m[1];
         $value = self::parseSizeValue($m[2]);
 
-        return static function (array $ctx) use ($operator, $value): bool {
-            $entrySize = $ctx['size'];
-
-            if (null === $entrySize) {
+        return static function (Entry $entry) use ($operator, $value): bool {
+            if (null === $entry->size) {
                 return false;
             }
 
             return match ($operator) {
-                '>' => $entrySize > $value,
-                '>=' => $entrySize >= $value,
-                '<' => $entrySize < $value,
-                '<=' => $entrySize <= $value,
-                '!=' => $entrySize !== $value,
-                default => $entrySize === $value,
+                '>' => $entry->size > $value,
+                '>=' => $entry->size >= $value,
+                '<' => $entry->size < $value,
+                '<=' => $entry->size <= $value,
+                '!=' => $entry->size !== $value,
+                default => $entry->size === $value,
             };
         };
     }
