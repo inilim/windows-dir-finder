@@ -60,8 +60,9 @@ final class EntryParser
             unset($qSearchDir, $startDot);
 
             // файлы которые начинаются с точки
+            // \s* добавлен, чтобы не мешали выравнивающие пробелы команды dir
             $regexesOutput[] = [
-                \sprintf('#<e>.*?<n>%s.*?</n></e>#m', \preg_quote('.', Filter::DIR_SEP)),
+                \sprintf('#<e>.*?<n>\s*%s.*?</n></e>#m', \preg_quote('.', Filter::DIR_SEP)),
                 ''
             ];
         }
@@ -128,6 +129,9 @@ final class EntryParser
                 $nameFile = $isDir ? $em[2] : $em[3];
 
                 // Фильтры name notName nameRegex notNameRegex
+                if (!$this->passesNameFilters($nameFile, $filter)) {
+                    continue;
+                }
 
                 // if ($ignoreDotFiles && \str_starts_with($nameFile, '.')) {
                 //     continue;
@@ -136,6 +140,9 @@ final class EntryParser
                 $pathToFile = $pathToDir . '/' . $nameFile;
 
                 // Фильтры path notPath pathRegex notPathRegex
+                if (!$this->passesPathFilters($pathToFile, $filter)) {
+                    continue;
+                }
 
 
                 $dateTimeStr = $em[1];
@@ -145,6 +152,108 @@ final class EntryParser
                 yield new SplFileInfo($pathToFile, $nameFile, $isDir, $size, $modifiedAt, $searchDir);
             } // foreach entry
         } // foreach dir
+    }
+
+    /**
+     * Проверяет проходят ли entry name-фильтры.
+     *
+     * Логика:
+     *   - names       — должен совпасть хотябы один (OR). Пустой массив — фильтр не задан.
+     *   - nameRegexes — должен совпасть хотябы один (OR). Пустой массив — фильтр не задан.
+     *   - notNames    — не должен совпасть ни один (AND).
+     *   - notNameRegexes — не должен совпасть ни один (AND).
+     *
+     * Между группами (names, nameRegexes, notNames, notNameRegexes) — AND.
+     */
+    private function passesNameFilters(string $nameFile, Filter $filter): bool
+    {
+        if ([] !== $filter->names) {
+            $matched = false;
+            foreach ($filter->names as $pattern) {
+                if (Str::isMatch('#' . $pattern . '#', $nameFile)) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (!$matched) {
+                return false;
+            }
+        }
+
+        if ([] !== $filter->nameRegexes) {
+            $matched = false;
+            foreach ($filter->nameRegexes as $regex) {
+                if (Str::isMatch($regex, $nameFile)) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (!$matched) {
+                return false;
+            }
+        }
+
+        foreach ($filter->notNames as $pattern) {
+            if (Str::isMatch('#' . $pattern . '#', $nameFile)) {
+                return false;
+            }
+        }
+
+        foreach ($filter->notNameRegexes as $regex) {
+            if (Str::isMatch($regex, $nameFile)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Проверяет проходят ли entry path-фильтры.
+     *
+     * Логика аналогична passesNameFilters(), только проверяется полный путь файла/директории.
+     */
+    private function passesPathFilters(string $pathToFile, Filter $filter): bool
+    {
+        if ([] !== $filter->paths) {
+            $matched = false;
+            foreach ($filter->paths as $pattern) {
+                if (Str::isMatch('#' . $pattern . '#', $pathToFile)) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (!$matched) {
+                return false;
+            }
+        }
+
+        if ([] !== $filter->pathRegexes) {
+            $matched = false;
+            foreach ($filter->pathRegexes as $regex) {
+                if (Str::isMatch($regex, $pathToFile)) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (!$matched) {
+                return false;
+            }
+        }
+
+        foreach ($filter->notPaths as $pattern) {
+            if (Str::isMatch('#' . $pattern . '#', $pathToFile)) {
+                return false;
+            }
+        }
+
+        foreach ($filter->notPathRegexes as $regex) {
+            if (Str::isMatch($regex, $pathToFile)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function isDotPath(string $pathToDir, string $searchDir): bool
