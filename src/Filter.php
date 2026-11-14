@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Inilim\WinDirFinder;
+
+/**
+ * @internal \Inilim\WinDirFinder
+ */
+class Filter
+{
+    const DIR_SEP = '#';
+
+    /**
+     * @var string[]
+     */
+    public array $notNames = [];
+    /**
+     * @var string[]
+     */
+    public array $notNameRegexes = [];
+    /**
+     * @var string[]
+     */
+    public array $names = [];
+    /**
+     * @var string[]
+     */
+    public array $nameRegexes = [];
+    /**
+     * @var string[]
+     */
+    public array $paths = [];
+    /**
+     * @var string[]
+     */
+    public array $pathRegexes = [];
+    /**
+     * @var string[]
+     */
+    public array $notPaths = [];
+    /**
+     * @var string[]
+     */
+    public array $notPathRegexes = [];
+}

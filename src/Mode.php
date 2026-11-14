@@ -7,6 +7,7 @@ namespace Inilim\WinDirFinder;
 abstract class Mode
 {
     const
+        SORT = 1 << 6,
         IGNORE_VCS_FILES = 1 << 5,
         REVERSE_SORTING = 1 << 4,
         IGNORE_DOT_FILES = 1 << 3,

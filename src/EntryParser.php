@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
-use Inilim\Tool\LarStr;
+use Inilim\Tool\Str;
+use Inilim\Tool\VD;
+use Inilim\WinDirFinder\Filter;
 
 /**
  * @internal \Inilim\WinDirFinder
@@ -12,30 +14,106 @@ use Inilim\Tool\LarStr;
 final class EntryParser
 {
     /**
-     * Разбирает вывод `dir` с ленивой очисткой: после yield каждого блока
-     * исходный текст Output освобождается от обработанных фрагментов.
-     *
+     * @param string[] $vcsPatterns
      * @return \Generator<int,SplFileInfo>
      */
-    function parseWithLazyClear(Output $output): \Generator
+    function parse(Output $output, bool $lazyClear, array $vcsPatterns, Filter $filter): \Generator
     {
         $prepare = \DIClass(PrepareOutput::class);
         $searchDir = $output->pathToDir;
-        $ignoreDotFiles = (bool) ($output->mode & Mode::IGNORE_DOT_FILES);
+        $mode = $output->mode;
+        $ignoreDotFiles = (bool) ($mode & Mode::IGNORE_DOT_FILES);
+        // Str::isMatch()
+        // $fnIsMatch = Str::__asClosure('isMatch');
+        /** @var \Closure(string,string):bool $fnIsMatch */
 
-        foreach ($prepare->tagDirIterator($output, true) as $tagDir) {
-            // Извлекаем путь директории из <ptd>
-            \preg_match('/<ptd>(.*?)<\/ptd>/s', $tagDir, $m);
-            $pathToDir = $m[1];
-            unset($m);
 
-            // Пропускаем целый блок директории, если она сама или кто-то из её
-            // предков — dot-директория. Экономим SplFileInfo и все дальнейшие фильтры.
-            if ($ignoreDotFiles && $this->isDotPath($pathToDir, $searchDir)) {
+        // Какие фильтры можем принять на весь output, применяем тут
+
+        $regexesOutput = [];
+        if ([] !== $filter->notNames) {
+            $regexesOutput[] = [
+                \sprintf('#<e>.*?<n>.*?(%s).*?</n></e>#m', \implode('|', $filter->notNames)),
+                ''
+            ];
+        }
+        if ([] !== $filter->notPaths) {
+            // notPath тут частичный, поэтому он будет еще раз проверятся в entry
+            $regexesOutput[] = [
+                \sprintf('#<ptd>.*?(%s).*?</ptd>#m', \implode('|', $filter->notPaths)),
+                ''
+            ];
+        }
+        if ($ignoreDotFiles) {
+            $qSearchDir = \preg_quote($searchDir, Filter::DIR_SEP);
+            $startDot = \preg_quote('/.', Filter::DIR_SEP);
+            // если папка начинается с точки
+            $regexesOutput[] = [
+                \sprintf('#<ptd>%s%s.*?</ptd>#m', $qSearchDir, $startDot),
+                ''
+            ];
+            // если в вложенные папки начинается с точки
+            $regexesOutput[] = [
+                \sprintf('#<ptd>%s.*?%s.*?</ptd>#m', $qSearchDir, $startDot),
+                ''
+            ];
+            unset($qSearchDir, $startDot);
+
+            // файлы которые начинаются с точки
+            $regexesOutput[] = [
+                \sprintf('#<e>.*?<n>%s.*?</n></e>#m', \preg_quote('.', Filter::DIR_SEP)),
+                ''
+            ];
+        }
+
+        if ([] !== $regexesOutput) {
+            $output_value = &$output->value;
+            $output_value = \preg_replace(
+                \array_column($regexesOutput, 0),
+                \array_column($regexesOutput, 1),
+                $output_value
+            );
+            unset($output_value);
+        }
+        unset($regexesOutput);
+
+
+        foreach ($prepare->tagDirIterator($output, $lazyClear) as $tagDir) {
+            [$tagDir] = $lazyClear ? [$tagDir] : $tagDir;
+
+
+            // Фильтры output могут очищать entry
+            if (!\str_contains($tagDir, '<e>')) {
+                continue;
+            }
+            // Фильтры output могут очищать path to dir
+            if (!\str_contains($tagDir, '<ptd>')) {
                 continue;
             }
 
-            foreach ($prepare->tagEntryIterator($tagDir, true) as $tagEntry) {
+            // <ptd>D:/aicoder-projects/projects/windows-dir-finder/.sandbox</ptd>
+            // <e><dt>2026-11-14 12:23:00</dt><is-dir/><n>  2-space-dir</n></e>
+            // <e><dt>2026-11-14 12:19:00</dt><s>0</s><n>  2-space.txt</n></e>
+            // <e><dt>2026-11-14 12:23:00</dt><is-dir/><n> 1-space-dir</n></e>
+            // <e><dt>2026-11-14 12:19:00</dt><s>0</s><n> 1-space.txt</n></e>
+            // <e><dt>2026-11-14 09:23:00</dt><s>2891</s><n>one_block_after_cleanup_output.out</n></e>
+            // <e><dt>2026-11-13 11:31:00</dt><s>176434</s><n>original_output.out</n></e>
+            // <e><dt>2026-11-13 13:08:00</dt><s>67632</s><n>original_output_short.out</n></e>
+            // <e><dt>2026-11-13 17:09:00</dt><s>2384</s><n>RULES.md</n></e>
+            // <e><dt>2026-11-14 14:46:00</dt><s>1942</s><n>test.php</n></e>
+            // <e><dt>2026-11-13 17:58:00</dt><s>574</s><n>test2.php</n></e>
+            // <fc>8<fc/><fts>251857</fts>
+
+            // Извлекаем путь директории из <ptd>
+            \preg_match('/<ptd>(.*?)<\/ptd>/', $tagDir, $m);
+            $pathToDir = $m[1];
+            unset($m);
+
+            // if ($ignoreDotFiles && $this->isDotPath($pathToDir, $searchDir)) {
+            //     continue;
+            // }
+
+            foreach ($prepare->tagEntryIterator($tagDir, $lazyClear) as $tagEntry) {
                 $isDir = \str_contains($tagEntry, '<is-dir/>');
                 if ($isDir) {
                     $tagEntry = \strtr($tagEntry, ['<is-dir/>' => '']);
@@ -46,30 +124,29 @@ final class EntryParser
 
                 \preg_match($pattern, $tagEntry, $em);
 
-                $dateTimeStr = $em[1];
-                $size = $isDir ? null : (int)$em[2];
                 // trim запрещен из-за пробелов в имени
                 $nameFile = $isDir ? $em[2] : $em[3];
 
-                // Пропускаем записи, имя которых начинается с точки,
-                // прямо на уровне строки — не строя SplFileInfo.
-                if ($ignoreDotFiles && \str_starts_with($nameFile, '.')) {
-                    continue;
-                }
+                // Фильтры name notName nameRegex notNameRegex
 
-                $modifiedAt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $dateTimeStr);
+                // if ($ignoreDotFiles && \str_starts_with($nameFile, '.')) {
+                //     continue;
+                // }
+
                 $pathToFile = $pathToDir . '/' . $nameFile;
 
-                yield \DIClass(SplFileInfo::class, [$pathToFile, $nameFile, $isDir, $size, $modifiedAt, $searchDir]);
+                // Фильтры path notPath pathRegex notPathRegex
+
+
+                $dateTimeStr = $em[1];
+                $size = $isDir ? null : (int)$em[2];
+                $modifiedAt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $dateTimeStr);
+
+                yield new SplFileInfo($pathToFile, $nameFile, $isDir, $size, $modifiedAt, $searchDir);
             } // foreach entry
         } // foreach dir
     }
 
-    /**
-     * Проверяет, содержит ли путь $pathToDir относительно $searchDir
-     * хотя бы один сегмент, начинающийся с точки (например ".git", ".idea").
-     * Корень $searchDir сам по себе не считается dot-путём.
-     */
     private function isDotPath(string $pathToDir, string $searchDir): bool
     {
         $prefix = $searchDir . '/';
@@ -84,7 +161,7 @@ final class EntryParser
             return false;
         }
 
-        return \str_contains($relative, '/.');
+        return \str_contains($relative, '/.') || \str_starts_with($relative, '.');
 
         // foreach (\explode('/', $relative) as $segment) {
         //     if (\str_starts_with($segment, '.')) {

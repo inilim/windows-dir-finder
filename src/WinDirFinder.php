@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
+use Inilim\Tool\Arr;
 use Inilim\Tool\Assert;
 use Inilim\Tool\FS;
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
-use Inilim\Tool\Str;
 use Inilim\WinDirFinder\EntryParser;
-use Inilim\WinDirFinder\Glob;
+use Inilim\WinDirFinder\Filter;
 use Inilim\WinDirFinder\Mode;
 use Inilim\WinDirFinder\PrepareOutput;
 use Inilim\WinDirFinder\SplFileInfo;
@@ -37,13 +37,33 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private array $objFilters = [];
 
     /**
-     * @var null|\Closure(SplFileInfo, SplFileInfo): int
+     * @var null|\Closure(SplFileInfo,SplFileInfo):int
      */
     private ?\Closure $sort = null;
+    private Filter $filter;
+
+    private static array $vcsPatterns = ['.svn', '_svn', 'CVS', '_darcs', '.arch-params', '.monotone', '.bzr', '.git', '.hg'];
 
     function __construct()
     {
-        $this->mode |= Mode::FILES_AND_DIRS | Mode::IGNORE_DOT_FILES;
+        $this->filter = \DIClass(Filter::class);
+        $this->mode |= Mode::FILES_AND_DIRS | Mode::IGNORE_DOT_FILES | Mode::IGNORE_VCS_FILES;
+    }
+
+    /**
+     * Adds VCS patterns.
+     *
+     * @see ignoreVCS()
+     *
+     * @param string|string[] $pattern VCS patterns to ignore
+     */
+    static function addVCSPattern(string|array $pattern): void
+    {
+        foreach ((array) $pattern as $p) {
+            self::$vcsPatterns[] = $p;
+        }
+
+        self::$vcsPatterns = Arr::unique(self::$vcsPatterns);
     }
 
     /**
@@ -99,167 +119,144 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     /**
      * Включает или отключает игнорирование скрытых файлов (начинающихся с точки).
      */
-    function ignoreDotFiles(bool $ignore = true): self
+    function ignoreDotFiles(bool $ignore): self
     {
-        $this->mode = $ignore
-            ? $this->mode | Mode::IGNORE_DOT_FILES
-            : $this->mode & ~Mode::IGNORE_DOT_FILES;
+        if ($ignore) {
+            $this->mode |= Mode::IGNORE_DOT_FILES;
+        } else {
+            $this->mode &= ~Mode::IGNORE_DOT_FILES;
+        }
         return $this;
     }
 
     /**
-     * Добавляет правило совпадения по имени (glob или regex).
-     *
-     * @param string|string[] $patterns
      */
-    function name(string|array $patterns): self
+    function ignoreVCS(bool $ignoreVCS): self
     {
-        $this->objFilters[] = $this->makeNameFilter($patterns, false, false);
+        if ($ignoreVCS) {
+            $this->mode |= Mode::IGNORE_VCS_FILES;
+        } else {
+            $this->mode &= ~Mode::IGNORE_VCS_FILES;
+        }
+
         return $this;
     }
 
     /**
-     * Исключает файлы/директории по имени (glob или regex).
-     *
-     * @param string|string[] $patterns
+     * @param string|string[] $names
      */
-    function notName(string|array $patterns): self
+    function name(string|array $names): self
     {
-        $this->objFilters[] = $this->makeNameFilter($patterns, true, false);
+        foreach ((array)$names as $name) {
+            $this->filter->names[] = \preg_quote($name, Filter::DIR_SEP);
+        }
         return $this;
     }
 
     /**
-     * Добавляет правило совпадения по имени с использованием регулярных выражений.
-     *
-     * @param string|string[] $regexps
+     * @param string|string[] $regexes
      */
-    function nameRegex(string|array $regexps): self
+    function nameRegex(string|array $regexes): self
     {
-        $this->objFilters[] = $this->makeNameFilter($regexps, false, true);
+        foreach ((array)$regexes as $regex) {
+            Assert::patternRegex($regex);
+            $this->filter->nameRegexes[] = $regex;
+        }
         return $this;
     }
 
     /**
-     * Исключает файлы/директории по имени с использованием регулярных выражений.
-     *
-     * @param string|string[] $regexps
+     * @param string|string[] $names
      */
-    function notNameRegex(string|array $regexps): self
+    function notName(string|array $names): self
     {
-        $this->objFilters[] = $this->makeNameFilter($regexps, true, true);
+        foreach ((array)$names as $name) {
+            $this->filter->notNames[] = \preg_quote($name, Filter::DIR_SEP);
+        }
         return $this;
     }
 
     /**
-     * Фильтрует по пути (glob или regex).
-     *
-     * @param string|string[] $patterns
+     * @param string|string[] $regexes
      */
-    function path(string|array $patterns): self
+    function notNameRegex(string|array $regexes): self
     {
-        $this->objFilters[] = $this->makePathFilter($patterns, false, false);
+        foreach ((array)$regexes as $regex) {
+            Assert::patternRegex($regex);
+            $this->filter->notNameRegexes[] = $regex;
+        }
         return $this;
     }
 
     /**
-     * Исключает по пути (glob или regex).
-     *
-     * @param string|string[] $patterns
+     * @param string|string[] $paths
      */
-    function notPath(string|array $patterns): self
+    function path(string|array $paths): self
     {
-        $this->objFilters[] = $this->makePathFilter($patterns, true, false);
+        foreach ((array)$paths as $path) {
+            $this->filter->paths[] = \preg_quote($path, Filter::DIR_SEP);
+        }
         return $this;
     }
 
     /**
-     * Фильтрует по пути с использованием регулярных выражений.
-     *
-     * @param string|string[] $regexps
+     * @param string|string[] $regexes
      */
-    function pathRegex(string|array $regexps): self
+    function pathRegex(string|array $regexes): self
     {
-        $this->objFilters[] = $this->makePathFilter($regexps, false, true);
+        foreach ((array)$regexes as $regex) {
+            Assert::patternRegex($regex);
+            $this->filter->pathRegexes[] = $regex;
+        }
         return $this;
     }
 
     /**
-     * Исключает по пути с использованием регулярных выражений.
-     *
-     * @param string|string[] $regexps
+     * @param string|string[] $paths
      */
-    function notPathRegex(string|array $regexps): self
+    function notPath(string|array $paths): self
     {
-        $this->objFilters[] = $this->makePathFilter($regexps, true, true);
+        foreach ((array)$paths as $path) {
+            $this->filter->notPaths[] = \preg_quote($path, Filter::DIR_SEP);
+        }
         return $this;
     }
 
     /**
-     * Фильтрует по размеру файла.
+     * @param string|string[] $regexes
      */
-    function size(string|int $size): self
+    function notPathRegex(string|array $regexes): self
     {
-        $this->objFilters[] = $this->makeSizeFilter($size);
-        return $this;
-    }
-
-    /**
-     * Фильтрует файлы, измененные после указанной даты.
-     */
-    function modifiedAfter(\DateTimeInterface|string $date): self
-    {
-        $dateTime = $this->toDateTime($date);
-        $this->objFilters[] = static fn(SplFileInfo $spl): bool => null !== $spl->modifiedAt
-            && $spl->modifiedAt > $dateTime;
-        return $this;
-    }
-
-    /**
-     * Фильтрует файлы, измененные до указанной даты.
-     */
-    function modifiedBefore(\DateTimeInterface|string $date): self
-    {
-        $dateTime = $this->toDateTime($date);
-        $this->objFilters[] = static fn(SplFileInfo $spl): bool => null !== $spl->modifiedAt
-            && $spl->modifiedAt < $dateTime;
-        return $this;
-    }
-
-    /**
-     * Фильтрует файлы, измененные в указанном диапазоне дат.
-     */
-    function modifiedBetween(\DateTimeInterface|string $from, \DateTimeInterface|string $to): self
-    {
-        $fromDateTime = $this->toDateTime($from);
-        $toDateTime = $this->toDateTime($to);
-        $this->objFilters[] = static fn(SplFileInfo $spl): bool => null !== $spl->modifiedAt
-            && $spl->modifiedAt >= $fromDateTime
-            && $spl->modifiedAt <= $toDateTime;
+        foreach ((array)$regexes as $regex) {
+            Assert::patternRegex($regex);
+            $this->filter->notPathRegexes[] = $regex;
+        }
         return $this;
     }
 
     /**
      * Сортирует результаты с помощью пользовательской функции.
      *
-     * @param \Closure(SplFileInfo, SplFileInfo): int $callback
+     * @param \Closure(SplFileInfo, SplFileInfo):int $callback
      */
     function sort(\Closure $callback): self
     {
         $this->sort = $callback;
+        $this->mode |= Mode::SORT;
         return $this;
     }
 
     /**
      * Сортирует результаты по имени.
      */
-    function sortByName(bool $natural = false): self
+    function sortByName(bool $useNaturalSort = false): self
     {
-        $this->sort = static function (SplFileInfo $a, SplFileInfo $b) use ($natural): int {
-            return $natural
-                ? \strnatcasecmp($a->filename, $b->filename)
-                : \strcasecmp($a->filename, $b->filename);
+        $this->sort = static function (SplFileInfo $a, SplFileInfo $b) use ($useNaturalSort): int {
+            return $useNaturalSort
+                ? \strnatcasecmp($a->output_filename, $b->output_filename)
+                : \strcasecmp($a->output_filename, $b->output_filename);
         };
+        $this->mode |= Mode::SORT;
         return $this;
     }
 
@@ -268,7 +265,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function sortBySize(): self
     {
-        $this->sort = static fn(SplFileInfo $a, SplFileInfo $b): int => ($a->size ?? -1) <=> ($b->size ?? -1);
+        $this->sort = static function (SplFileInfo $a, SplFileInfo $b): int {
+            return ($a->output_size ?? $a->getSize()) <=> ($b->output_size ?? $b->getSize());
+        };
+        $this->mode |= Mode::SORT;
         return $this;
     }
 
@@ -277,19 +277,16 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function sortByModifiedTime(): self
     {
-        $this->sort = static fn(SplFileInfo $a, SplFileInfo $b): int => ($a->modifiedAt?->getTimestamp() ?? 0)
-            <=> ($b->modifiedAt?->getTimestamp() ?? 0);
+        $this->sort = static function (SplFileInfo $a, SplFileInfo $b): int {
+            return ($a->output_modified_at->getTimestamp()) <=> ($b->output_modified_at->getTimestamp());
+        };
+        $this->mode |= Mode::SORT;
         return $this;
     }
 
-    /**
-     * Инвертирует порядок сортировки.
-     */
-    function reverseSorting(bool $reverse = true): self
+    function reverseSorting(): self
     {
-        $this->mode = $reverse
-            ? $this->mode | Mode::REVERSE_SORTING
-            : $this->mode & ~Mode::REVERSE_SORTING;
+        $this->mode |= Mode::REVERSE_SORTING;
         return $this;
     }
 
@@ -298,15 +295,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function getIterator(): \Traversable
     {
-        if ('Windows' !== PHP_OS_FAMILY) {
-            throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
-        }
-
-        if ([] === $this->dirs) {
-            throw Obj::sprintfLogicException('No directories to search. Call in() first.');
-        }
-
-        if (null !== $this->sort || ($this->mode & Mode::REVERSE_SORTING)) {
+        if (($this->mode & Mode::SORT) || ($this->mode & Mode::REVERSE_SORTING)) {
             return \DIClass(\ArrayIterator::class, [$this->resolve()]);
         }
 
@@ -315,14 +304,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function count(): int
     {
-        if ([] === $this->dirs) {
-            throw Obj::sprintfLogicException('No directories to search. Call in() first.');
-        }
-
-        if (null !== $this->sort || ($this->mode & Mode::REVERSE_SORTING)) {
-            return \count($this->resolve());
-        }
-
         return \iterator_count($this->yieldEntries());
     }
 
@@ -330,14 +311,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      * @return SplFileInfo[]
      */
     function toArray(): array
-    {
-        return $this->resolve();
-    }
-
-    /**
-     * @return SplFileInfo[]
-     */
-    function getEntries(): array
     {
         return $this->resolve();
     }
@@ -353,7 +326,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             \usort($entries, $this->sort);
         }
 
-        if (($this->mode & Mode::REVERSE_SORTING)) {
+        if ($this->mode & Mode::REVERSE_SORTING) {
             $entries = \array_reverse($entries);
         }
 
@@ -365,40 +338,29 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function yieldEntries(): \Generator
     {
+        if ('Windows' !== PHP_OS_FAMILY) {
+            throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
+        }
+        if ([] === $this->dirs) {
+            throw Obj::sprintfLogicException('No directories to search. Call in() first.');
+        }
+
         $dirs = &$this->dirs;
-        $acceptEntry = $this->acceptEntry(...);
         $parser = \DIClass(EntryParser::class);
         $prepare = \DIClass(PrepareOutput::class);
+        $vcs = $this->mode & Mode::IGNORE_VCS_FILES
+            ? self::$vcsPatterns
+            : [];
+        $filter = $this->filter;
 
         foreach ($dirs as $pathToDir) {
             $output = $this->runDir($pathToDir);
             $prepare->createTags($output);
 
-            foreach ($parser->parseWithLazyClear($output) as $spl) {
-
-                if (!$acceptEntry($spl)) {
-                    continue;
-                }
-
+            foreach ($parser->parse($output, true, $vcs, $filter) as $spl) {
                 yield $spl;
             }
         }
-    }
-
-    /**
-     * Проверяет, проходит ли запись все установленные фильтры.
-     * Отсечение dot-файлов и dot-директорий выполняется в EntryParser
-     * на уровне строки — здесь дублирования нет.
-     */
-    private function acceptEntry(SplFileInfo $spl): bool
-    {
-        foreach ($this->objFilters as $filter) {
-            if (!$filter($spl)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private function runDir(string $pathToDir): Output
@@ -447,211 +409,5 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         return \DIClass(Output::class, [$process->getOutput(), $this->mode, $pathToDir]);
-    }
-
-    /**
-     * @param string|string[] $patterns
-     * @return \Closure(SplFileInfo):bool
-     */
-    private function makeNameFilter(string|array $patterns, bool $not, bool $regexOnly): \Closure
-    {
-        return $this->makeSplMatchFilter($patterns, $not, $regexOnly, 'name', 'Name');
-    }
-
-    /**
-     * @param string|string[] $patterns
-     * @return \Closure(SplFileInfo):bool
-     */
-    private function makePathFilter(string|array $patterns, bool $not, bool $regexOnly): \Closure
-    {
-        return $this->makeSplMatchFilter($patterns, $not, $regexOnly, 'path', 'Path');
-    }
-
-    /**
-     * @param string|string[] $patterns
-     * @param 'name'|'path' $field
-     * @return \Closure(SplFileInfo):bool
-     */
-    private function makeSplMatchFilter(string|array $patterns, bool $not, bool $regexOnly, string $field, string $label): \Closure
-    {
-        $regexes = $this->compilePatterns($patterns, $regexOnly, $label);
-        $isMatch = Str::__asClosure('isMatch');
-        /** @var \Closure(string,string): bool $isMatch */
-
-        return static function (SplFileInfo $spl) use ($regexes, $not, $field, $isMatch): bool {
-            $value = 'name' === $field ? $spl->filename : $spl->pathname;
-            $matched = false;
-
-            foreach ($regexes as $regex) {
-                if ($isMatch($regex, $value)) {
-                    $matched = true;
-                    break;
-                }
-            }
-
-            return $not ? !$matched : $matched;
-        };
-    }
-
-    /**
-     * @param string|string[] $patterns
-     * @return string[]
-     */
-    private function compilePatterns(string|array $patterns, bool $regexOnly, string $label): array
-    {
-        $regexes = [];
-
-        foreach ((array) $patterns as $pattern) {
-            if (!\is_string($pattern) || '' === $pattern) {
-                throw Obj::sprintfInvalidArgumentException('%s pattern must be a non-empty string.', [$label]);
-            }
-
-            if ($regexOnly) {
-                $regex = $pattern;
-            } else {
-                $regex = $this->toRegex($pattern);
-            }
-            Assert::patternRegex($regex);
-            $regexes[] = $regex;
-        }
-
-        if ([] === $regexes) {
-            throw Obj::sprintfInvalidArgumentException('At least one %s pattern is required.', [\strtolower($label)]);
-        }
-
-        return $regexes;
-    }
-
-    /**
-     * @return \Closure(SplFileInfo): bool
-     */
-    private function makeSizeFilter(string|int $size): \Closure
-    {
-        if (\is_int($size)) {
-            return static fn(SplFileInfo $spl): bool => $spl->size === $size;
-        }
-
-        $expression = LarStr::trim($size);
-
-        if (\str_contains($expression, '..')) {
-            [$from, $to] = \explode('..', $expression, 2);
-            $from = LarStr::trim($from);
-            $to = LarStr::trim($to);
-            $min = '' === $from ? null : $this->parseSizeValue($from);
-            $max = '' === $to ? null : $this->parseSizeValue($to);
-
-            return static function (SplFileInfo $spl) use ($min, $max): bool {
-                $size = (int)$spl->getSize();
-
-                if (null !== $min && $size < $min) {
-                    return false;
-                }
-
-                if (null !== $max && $size > $max) {
-                    return false;
-                }
-
-                return true;
-            };
-        }
-
-        // Извлекает оператор сравнения (>=, <=, >, <, ==, =, !=) и числовое значение из строки размера
-        if (1 !== \preg_match('/^(>=|<=|>|<|==|=|!=)?\s*(.+)$/', $expression, $m)) {
-            throw Obj::sprintfInvalidArgumentException('Invalid size expression: %s', [$size]);
-        }
-
-        $operator = '' === $m[1] ? '=' : $m[1];
-        $value = $this->parseSizeValue($m[2]);
-
-        return static function (SplFileInfo $spl) use ($operator, $value): bool {
-            $size = (int)$spl->getSize();
-
-            return match ($operator) {
-                '>'     => $size > $value,
-                '>='    => $size >= $value,
-                '<'     => $size < $value,
-                '<='    => $size <= $value,
-                '!='    => $size !== $value,
-                default => $size === $value,
-            };
-        };
-    }
-
-    /**
-     * Парсит строковое представление размера в байты.
-     */
-    private function parseSizeValue(string $value): int
-    {
-        // Парсит значение размера с опциональным суффиксом (K, M, G, T) и "B" (например, "10M", "1.5 GB")
-        if (1 !== \preg_match('/^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?)(?:B)?$/i', LarStr::trim($value), $m)) {
-            throw Obj::sprintfInvalidArgumentException('Invalid size value: %s', [$value]);
-        }
-
-        $number = (float) $m[1];
-        $suffix = \strtoupper($m[2]);
-        $factor = match ($suffix) {
-            'K' => 1024,
-            'M' => 1024 ** 2,
-            'G' => 1024 ** 3,
-            'T' => 1024 ** 4,
-            default => 1,
-        };
-
-        return (int) \round($number * $factor);
-    }
-
-    /**
-     * Конвертирует строку или DateTimeInterface в DateTimeImmutable.
-     */
-    private function toDateTime(\DateTimeInterface|string $date): \DateTimeImmutable
-    {
-        if ($date instanceof \DateTimeImmutable) {
-            return $date;
-        }
-
-        if ($date instanceof \DateTimeInterface) {
-            return \DIClass(\DateTimeImmutable::class)::createFromInterface($date);
-        }
-
-        return \DIClass(\DateTimeImmutable::class, [$date]);
-    }
-
-    /**
-     * Converts glob to regexp.
-     *
-     * PCRE patterns are left unchanged.
-     * Glob strings are transformed with Glob::toRegex().
-     *
-     * @param string $str Pattern: glob or regexp
-     */
-    private function toRegex(string $str): string
-    {
-        return $this->isRegex($str) ? $str : Glob::toRegex($str);
-    }
-
-    /**
-     * Symfony
-     * Checks whether the string is a regex.
-     */
-    private function isRegex(string $str): bool
-    {
-        $availableModifiers = 'imsxuADUn';
-
-        if (\preg_match('/^(.{3,}?)[' . $availableModifiers . ']*$/', $str, $m)) {
-            $start = \substr($m[1], 0, 1);
-            $end = \substr($m[1], -1);
-
-            if ($start === $end) {
-                return !\preg_match('/[*?[:alnum:] \\\\]/', $start) && false !== @\preg_match($str, '');
-            }
-
-            foreach ([['{', '}'], ['(', ')'], ['[', ']'], ['<', '>']] as $delimiters) {
-                if ($start === $delimiters[0] && $end === $delimiters[1]) {
-                    return false !== @\preg_match($str, '');
-                }
-            }
-        }
-
-        return false;
     }
 }
