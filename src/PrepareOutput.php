@@ -10,6 +10,7 @@ use Inilim\Tool\VD;
 use Inilim\WinDirFinder\Tool;
 
 /**
+ * INFO LLM в этом классе комментарии не удаляем
  * @internal \Inilim\WinDirFinder
  */
 class PrepareOutput
@@ -18,62 +19,6 @@ class PrepareOutput
         DIR_SEP = '/'
         // 
     ;
-
-    /**
-     * @return \Generator<int,string>
-     */
-    function tagDirIterator_v1(Output $output, bool $lazyClear = false): \Generator
-    {
-        $fiber = new \Fiber(static function (Output $output, bool $lazyClear) {
-            $curOutput = &$output->value;
-            $offsetCorrection = 0; // Суммарное изменение длины
-
-            \preg_replace_callback(
-                '/<dir>(.*?)<\/dir>/s',
-                static function (array $match) use (&$curOutput, &$offsetCorrection, $lazyClear): string {
-                    $len = \strlen($match[0][0]);
-                    // Применяем коррекцию к "сырому" смещению
-                    $start_pos = $match[0][1] + $offsetCorrection;
-                    /** @var int $start_pos */
-
-                    if ($lazyClear) {
-                        if ($start_pos >= 0 && $start_pos + $len <= \strlen($curOutput)) {
-                            $curOutput = \substr_replace($curOutput, '', $start_pos, $len);
-                        }
-                        // Мы удалили $len байт — все последующие смещения уменьшатся на $len
-                        $offsetCorrection -= $len;
-                    }
-
-                    // $match[1] всегда [string, offset] благодаря PREG_OFFSET_CAPTURE
-                    $tagDir = $match[1][0];
-                    /** @var string $tagDir */
-
-                    // Потребитель может вернуть true через $gen->send(true),
-                    // чтобы удалить полученный результат из output
-                    $shouldDelete = \Fiber::suspend($tagDir);
-
-                    if (!$lazyClear && true === $shouldDelete) {
-                        if ($start_pos >= 0 && $start_pos + $len <= \strlen($curOutput)) {
-                            $curOutput = \substr_replace($curOutput, '', $start_pos, $len);
-                        }
-                        $offsetCorrection -= $len;
-                    }
-
-                    return '';
-                },
-                $curOutput,
-                flags: \PREG_OFFSET_CAPTURE
-            );
-        });
-
-        $tagDir = $fiber->start($output, $lazyClear);
-
-        while (!$fiber->isTerminated()) {
-            // Пробрасываем решение потребителя внутрь фибры
-            $shouldDelete = yield $tagDir;
-            $tagDir = $fiber->resume($shouldDelete);
-        }
-    }
 
     /**
      * @return \Generator<int,($lazyClear is true ? string : array{0:string,1:\Closure})>
