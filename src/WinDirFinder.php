@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
+use Inilim\Tool\Assert;
 use Inilim\Tool\Check;
 use Inilim\Tool\FS;
 use Inilim\Tool\LarStr;
@@ -13,6 +14,7 @@ use Inilim\Tool\Path;
 use Inilim\Tool\Str;
 use Inilim\Tool\VD;
 use Inilim\WinDirFinder\EntryParser;
+use Inilim\WinDirFinder\Glob;
 use Inilim\WinDirFinder\Mode;
 use Inilim\WinDirFinder\PrepareOutput;
 use Inilim\WinDirFinder\SplFileInfo;
@@ -44,7 +46,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function __construct()
     {
-        $this->mode |= Mode::FILES_AND_DIRS;
+        $this->mode |= Mode::FILES_AND_DIRS | Mode::IGNORE_DOT_FILES;
     }
 
     /**
@@ -367,11 +369,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private function yieldEntries(): \Generator
     {
         $dirs = &$this->dirs;
-
         $acceptEntry = $this->acceptEntry(...);
-
         $parser = \DIClass(EntryParser::class);
         $prepare = \DIClass(PrepareOutput::class);
+
         foreach ($dirs as $pathToDir) {
             $output = $this->runDir($pathToDir);
             $prepare->createTags($output);
@@ -455,33 +456,35 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     /**
      * @param string|string[] $patterns
-     * @return \Closure(SplFileInfo): bool
+     * @return \Closure(SplFileInfo):bool
      */
     private function makeNameFilter(string|array $patterns, bool $not, bool $regexOnly): \Closure
     {
-        return $this->makeFileMatchFilter($patterns, $not, $regexOnly, 'name', 'Name');
+        return $this->makeSplMatchFilter($patterns, $not, $regexOnly, 'name', 'Name');
     }
 
     /**
      * @param string|string[] $patterns
-     * @return \Closure(SplFileInfo): bool
+     * @return \Closure(SplFileInfo):bool
      */
     private function makePathFilter(string|array $patterns, bool $not, bool $regexOnly): \Closure
     {
-        return $this->makeFileMatchFilter($patterns, $not, $regexOnly, 'path', 'Path');
+        return $this->makeSplMatchFilter($patterns, $not, $regexOnly, 'path', 'Path');
     }
 
     /**
      * @param string|string[] $patterns
      * @param 'name'|'path' $field
-     * @return \Closure(SplFileInfo): bool
+     * @return \Closure(SplFileInfo):bool
      */
-    private function makeFileMatchFilter(string|array $patterns, bool $not, bool $regexOnly, string $field, string $label): \Closure
+    private function makeSplMatchFilter(string|array $patterns, bool $not, bool $regexOnly, string $field, string $label): \Closure
     {
         $regexes = $this->compilePatterns($patterns, $regexOnly, $label);
-        /** @var \Closure(string,string): bool $isMatch */
         $isMatch = Str::__asClosure('isMatch');
+        /** @var \Closure(string,string): bool $isMatch */
+        // Str::isMatch()
 
+        // VD::d($regexes);
         return static function (SplFileInfo $spl) use ($regexes, $not, $field, $isMatch): bool {
             $value = 'name' === $field ? $spl->filename : $spl->pathname;
             $matched = false;
@@ -511,11 +514,12 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             }
 
             if ($regexOnly) {
-                $this->assertRegex($pattern);
-                $regexes[] = $pattern;
+                $regex = $pattern;
             } else {
-                $regexes[] = $this->toRegex($pattern);
+                $regex = $this->toRegex($pattern);
             }
+            Assert::patternRegex($regex);
+            $regexes[] = $regex;
         }
 
         if ([] === $regexes) {
@@ -544,15 +548,13 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $max = '' === $to ? null : $this->parseSizeValue($to);
 
             return static function (SplFileInfo $spl) use ($min, $max): bool {
-                if (null === $spl->size) {
+                $size = (int)$spl->getSize();
+
+                if (null !== $min && $size < $min) {
                     return false;
                 }
 
-                if (null !== $min && $spl->size < $min) {
-                    return false;
-                }
-
-                if (null !== $max && $spl->size > $max) {
+                if (null !== $max && $size > $max) {
                     return false;
                 }
 
@@ -569,17 +571,15 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $value = $this->parseSizeValue($m[2]);
 
         return static function (SplFileInfo $spl) use ($operator, $value): bool {
-            if (null === $spl->size) {
-                return false;
-            }
+            $size = (int)$spl->getSize();
 
             return match ($operator) {
-                '>' => $spl->size > $value,
-                '>=' => $spl->size >= $value,
-                '<' => $spl->size < $value,
-                '<=' => $spl->size <= $value,
-                '!=' => $spl->size !== $value,
-                default => $spl->size === $value,
+                '>'     => $size > $value,
+                '>='    => $size >= $value,
+                '<'     => $size < $value,
+                '<='    => $size <= $value,
+                '!='    => $size !== $value,
+                default => $size === $value,
             };
         };
     }
@@ -624,73 +624,41 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Конвертирует glob-паттерн или строку в регулярное выражение.
+     * Converts glob to regexp.
+     *
+     * PCRE patterns are left unchanged.
+     * Glob strings are transformed with Glob::toRegex().
+     *
+     * @param string $str Pattern: glob or regexp
      */
-    private function toRegex(string $pattern): string
+    private function toRegex(string $str): string
     {
-        if ($this->looksLikeRegex($pattern)) {
-            $this->assertRegex($pattern);
-            return $pattern;
-        }
-
-        return $this->globToRegex($pattern);
+        return $this->isRegex($str) ? $str : Glob::toRegex($str);
     }
 
     /**
-     * Проверяет валидность регулярного выражения.
+     * Symfony
+     * Checks whether the string is a regex.
      */
-    private function assertRegex(string $regex): void
+    private function isRegex(string $str): bool
     {
-        if (!Check::patternRegex($regex)) {
-            throw Obj::sprintfInvalidArgumentException('Invalid regular expression: %s', [$regex]);
-        }
-    }
+        $availableModifiers = 'imsxuADUn';
 
-    /**
-     * Определяет, похожа ли строка на регулярное выражение.
-     */
-    private function looksLikeRegex(string $pattern): bool
-    {
-        if ('' === $pattern) {
-            return false;
-        }
+        if (\preg_match('/^(.{3,}?)[' . $availableModifiers . ']*$/', $str, $m)) {
+            $start = \substr($m[1], 0, 1);
+            $end = \substr($m[1], -1);
 
-        // Получает предполагаемый разделитель регулярного выражения (первый символ)
-        $delimiter = \substr($pattern, 0, 1);
+            if ($start === $end) {
+                return !\preg_match('/[*?[:alnum:] \\\\]/', $start) && false !== @\preg_match($str, '');
+            }
 
-        // Если первый символ - буква, цифра или обратный слэш, это не похоже на regex
-        if (Num::isNumeric($delimiter) || '\\' === $delimiter) {
-            return false;
+            foreach ([['{', '}'], ['(', ')'], ['[', ']'], ['<', '>']] as $delimiters) {
+                if ($start === $delimiters[0] && $end === $delimiters[1]) {
+                    return false !== @\preg_match($str, '');
+                }
+            }
         }
 
-        // Ищет последнее вхождение разделителя для проверки замкнутости паттерна (например, /.../)
-        $last = \strrpos($pattern, $delimiter);
-
-        return false !== $last && $last > 0;
-    }
-
-    /**
-     * Glob → regex в стиле Symfony Finder:
-     *  - `**` — любая глубина (включая пустой сегмент);
-     *  - `*`  — любые символы, кроме `/`;
-     *  - `?`  — один символ, кроме `/`.
-     */
-    private function globToRegex(string $pattern): string
-    {
-        // Экранирует все специальные символы в glob-паттерне для использования в регулярном выражении
-        $regex = \preg_quote($pattern, '#');
-
-        // Заменяет экранированные glob-символы на их regex-эквиваленты:
-        // \*\* -> .* (любая глубина вложенности)
-        // \*   -> [^/]* (любые символы, кроме разделителя путей)
-        // \?   -> [^/] (один любой символ, кроме разделителя путей)
-        $regex = \str_replace(
-            ['\*\*', '\*', '\?'],
-            ['.*', '[^/]*', '[^/]'],
-            $regex
-        );
-
-        // Оборачивает результат в границы строки и разделители регулярного выражения
-        return '#^' . $regex . '$#';
+        return false;
     }
 }
