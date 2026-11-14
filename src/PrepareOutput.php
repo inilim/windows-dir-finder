@@ -236,7 +236,7 @@ class PrepareOutput
             // Directory of D:/aicoder-projects/projects/windows-dir-finder
             // to
             // <dir><ptd>D:/aicoder-projects/projects/windows-dir-finder</ptd>
-            ['/^Directory\sof\s(.*)$/m', '<dir><ptd>${1}</ptd>'];
+            ['/^Directory\sof\s(.*)$/mi', '<dir><ptd>${1}</ptd>'];
 
         $regexes[] =
             // 3 File(s)           3441 bytes
