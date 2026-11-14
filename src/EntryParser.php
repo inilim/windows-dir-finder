@@ -18,26 +18,35 @@ final class EntryParser
     {
         $prepare = \DIClass(PrepareOutput::class);
         $searchDir = $output->pathToDir;
+        $mode = $output->mode;
 
         foreach ($prepare->tagDirIterator($output, true) as $tagDir) {
+
+
+            if ($mode & Mode::IGNORE_DOT_FILES) {
+                // TODO тут
+            }
+
+
+
             // Извлекаем путь директории из <ptd>
             \preg_match('/<ptd>(.*?)<\/ptd>/s', $tagDir, $m);
             $pathToDir = \trim($m[1]);
             unset($m);
 
-            foreach ($prepare->entryIterator($tagDir, true) as $entryTag) {
+            foreach ($prepare->tagEntryIterator($tagDir, true) as $tagEntry) {
 
-                // VD::de($entryTag);
+                // VD::de($tagEntry);
 
-                $isDir = \str_contains($entryTag, '<is-dir/>');
+                $isDir = \str_contains($tagEntry, '<is-dir/>');
                 if ($isDir) {
-                    $entryTag = \strtr($entryTag, ['<is-dir/>' => '']);
+                    $tagEntry = \strtr($tagEntry, ['<is-dir/>' => '']);
                     $pattern = '/<dt>(.*?)<\/dt><n>(.*?)<\/n>/s';
                 } else {
                     $pattern = '/<dt>(.*?)<\/dt><s>(.*?)<\/s><n>(.*?)<\/n>/s';
                 }
 
-                \preg_match($pattern, $entryTag, $em);
+                \preg_match($pattern, $tagEntry, $em);
 
                 // VD::dd($em);
 

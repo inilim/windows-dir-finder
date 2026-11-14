@@ -103,7 +103,7 @@ class PrepareOutput
      *
      * @return \Generator<int,($lazyClear is true ? string : array{0:string,1:\Closure})>
      */
-    function entryIterator(string &$tagDir, bool $lazyClear = false): \Generator
+    function tagEntryIterator(string &$tagDir, bool $lazyClear = false): \Generator
     {
         $offset = 0;
 

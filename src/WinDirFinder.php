@@ -421,6 +421,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $a_flag,
             '/t:w', // Дата последней записи
         ];
+        // VD::dde($flags);
         $flags = \implode(' ', $flags);
         $command = \sprintf('dir "%s" %s', $pathToDir, $flags);
         // fromShellCommandline не обрабатывает команду, нас это устраивает
