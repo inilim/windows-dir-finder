@@ -4,101 +4,52 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
-use Inilim\Tool\LarStr;
-use Inilim\Tool\Obj;
-use Inilim\WinDirFinder\SplFileInfo;
-
 /**
  * @internal \Inilim\WinDirFinder
  */
 final class EntryParser
 {
     /**
-     * Один проход по выводу `dir` через ленивый генератор — без материализации
-     * массива строк (для рекурсивного `/s` вывод может быть в десятки МБ).
+     * Один проход по тегированному выводу `dir` через ленивый генератор.
      *
      * @return \Generator<int,SplFileInfo>
      */
     function parse(Output $output, string $searchDir): \Generator
     {
-        $trim = LarStr::__asClosure('trim');
-        /** @var \Closure(string): string $trim */
+        $prepare = \DIClass(PrepareOutput::class);
 
-        $currentDir = $searchDir;
-        $iterator = Obj::stringAndSeparatorGenerator($output->value, "\n");
-        unset($output); // free ram
-
-        foreach ($iterator as $line) {
-            // Ищет строку заголовка директории: "Directory of D:\path\to\dir"
-            if (1 === \preg_match('/^\s*(?:Directory of)\s+(.+?)\s*$/ui', $line, $m)) {
-                $currentDir = $trim($m[1]);
+        foreach ($prepare->tagDirIterator($output, true) as $dirBlock) {
+            // Извлекаем путь директории из <ptd>
+            if (1 !== \preg_match('/<ptd>(.*?)<\/ptd>/s', $dirBlock, $m)) {
                 continue;
             }
+            $dirPath = \trim($m[1]);
 
-            // Ищет основную строку записи (дата + время + остальное):
-            // 1. Дата: dd.mm.yyyy | dd.mm.yy | dd/mm/yyyy | yyyy-mm-dd
-            // 2. Время: H:i или g:i, опционально секунды :ss и AM/PM
-            // 3. Остаток строки (размер/<DIR> и имя файла)
-            if (1 !== \preg_match('/^\s*(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AP]M)?)\s+(.+)$/i', $line, $m)) {
-                continue;
+            foreach ($prepare->entryIterator($dirBlock, true) as $entryContent) {
+                // Парсим entryContent: <dt>...</dt>(<s>...</s>|<is-dir/>)<n>...</n>
+                if (1 !== \preg_match('/<dt>(.*?)<\/dt>(?:<s>(\d+)<\/s>|<is-dir\/>)<n>(.*?)<\/n>/s', $entryContent, $em)) {
+                    continue;
+                }
+
+                $dateTimeStr = $em[1];
+                $size = isset($em[2]) && '' !== $em[2] ? (int) $em[2] : null;
+                $name = \trim($em[3]);
+                $isDir = \str_contains($entryContent, '<is-dir/>');
+
+                $modifiedAt = $this->parseDateTime($dateTimeStr);
+                $path = $this->joinPath($dirPath, $name);
+
+                yield \DIClass(SplFileInfo::class, [$path, $name, $isDir, $size, $modifiedAt, $searchDir]);
             }
-
-            $date = $m[1];
-            $time = $m[2];
-            $rest = $m[3];
-
-            // Ищет размер (число) или "<DIR>" и имя файла/папки в остатке строки
-            if (1 !== \preg_match('/^\s*(<DIR>|\d+)\s+(.+)$/i', $rest, $m2)) {
-                continue;
-            }
-
-            $isDir = '<DIR>' === \strtoupper($m2[1]);
-            $size = $isDir ? null : (int) $m2[1];
-            $name = $trim($m2[2]);
-            $modifiedAt = $this->parseDateTime($date, $time);
-            $path = $this->joinPath($currentDir, $name);
-
-            yield \DIClass(SplFileInfo::class, [$path, $name, $isDir, $size, $modifiedAt, $searchDir]);
         }
     }
 
     /**
-     * Формат даты/времени `dir` зависит от локали. Перебор форматов неоднозначен:
-     * `11/12/2026` успешно парсится и как `m/d/Y`, и как `d/m/Y`. Поэтому базовый
-     * формат выбираем по признакам: AM/PM → US `m/d/Y`; `.` → `d.m.Y`; `/` без
-     * AM/PM → `d/m/Y`; `-` → `Y-m-d`. Секунды (`:s`) — по факту наличия в строке.
+     * Парсит дату и время из тегированного вывода.
      */
-    private function parseDateTime(string $date, string $time): ?\DateTimeImmutable
+    private function parseDateTime(string $dateTimeStr): ?\DateTimeImmutable
     {
-        $trim = LarStr::__asClosure('trim');
-        /** @var \Closure(string): string $trim */
-
-        $date = $trim($date);
-        $time = \preg_replace('/\s+/', ' ', $trim($time)) ?? $trim($time);
-        $upperTime = \strtoupper($time);
-        $hasAmPm = \str_contains($upperTime, 'AM') || \str_contains($upperTime, 'PM');
-
-        if ($hasAmPm) {
-            $base = 'm/d/Y g:i';
-            $suffix = ' A';
-        } elseif (\str_contains($date, '.')) {
-            $base = 'd.m.Y H:i';
-            $suffix = '';
-        } elseif (\str_contains($date, '/')) {
-            $base = 'd/m/Y H:i';
-            $suffix = '';
-        } elseif (\str_contains($date, '-')) {
-            $base = 'Y-m-d H:i';
-            $suffix = '';
-        } else {
-            return null;
-        }
-
-        // Проверяет наличие секунд в строке времени (паттерн ":ss")
-        $hasSeconds = 1 === \preg_match('/:\d{2}:\d{2}/', $time);
-        $format = $base . ($hasSeconds ? ':s' : '') . $suffix;
-
-        $dateTime = \DateTimeImmutable::createFromFormat('!' . $format, $date . ' ' . $time);
+        $dateTime = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $dateTimeStr);
 
         if (!($dateTime instanceof \DateTimeImmutable)) {
             return null;

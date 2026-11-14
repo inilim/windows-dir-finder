@@ -26,30 +26,12 @@ use Symfony\Component\Process\Process;
  */
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
-    private const
-
-        /**
-         * Префикс строки-записи в выводе `dir` для матчинга строк файлов и папок:
-         *  1. `(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})` — дата (dd.mm.yyyy, dd/mm/yyyy, yyyy-mm-dd);
-         *  2. `\s+`                                          — разделитель;
-         *  3. `\d{1,2}:\d{2}`                                   — время (H:i или g:i);
-         *  4. `\s+`                                          — отступ до размера или <DIR>.
-         */
-        LINE_PREFIX = '(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{4}-\d{2}-\d{2})\s+\d{1,2}:\d{2}\s+'
-        // 
-    ;
-
     /**
      * @var string[]
      */
     private array $dirs = [];
 
     private int $mode = 0;
-
-    /**
-     * @var array<int,array{regexes:string[],not:bool}>
-     */
-    private array $nameFilters = [];
 
     /**
      * @var \Closure[]
@@ -128,7 +110,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function name(string|array $patterns): self
     {
-        $this->nameFilters[] = $this->makeNameFilter($patterns, false, false);
+        $this->objFilters[] = $this->makeNameFilter($patterns, false, false);
         return $this;
     }
 
@@ -139,7 +121,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notName(string|array $patterns): self
     {
-        $this->nameFilters[] = $this->makeNameFilter($patterns, true, false);
+        $this->objFilters[] = $this->makeNameFilter($patterns, true, false);
         return $this;
     }
 
@@ -150,7 +132,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function nameRegex(string|array $regexps): self
     {
-        $this->nameFilters[] = $this->makeNameFilter($regexps, false, true);
+        $this->objFilters[] = $this->makeNameFilter($regexps, false, true);
         return $this;
     }
 
@@ -161,7 +143,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notNameRegex(string|array $regexps): self
     {
-        $this->nameFilters[] = $this->makeNameFilter($regexps, true, true);
+        $this->objFilters[] = $this->makeNameFilter($regexps, true, true);
         return $this;
     }
 
@@ -377,7 +359,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             throw Obj::sprintfLogicException('No directories to search. Call in() first.');
         }
 
-        $outputRegexes = $this->buildOutputRegexes();
         $acceptEntry = $this->acceptEntry(...);
 
         /** @var array<string, true> $seen */
@@ -388,9 +369,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         foreach ($dirs as $pathToDir) {
             $output = $this->runDir($pathToDir);
             $prepare->createTags($output);
-            $prepare->applyRegexFilters($output, $outputRegexes);
-            $this->applyNameFilters($output);
-            // VD::dde($output);
 
             foreach ($parser->parse($output, $pathToDir) as $spl) {
                 $key = \strtolower($spl->pathname);
@@ -411,72 +389,14 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @return string[]
-     */
-    private function buildOutputRegexes(): array
-    {
-        $regexes = [];
-
-        if ($this->mode & Mode::IGNORE_DOT_FILES) {
-            // Исключает скрытые файлы/папки, начинающиеся с точки (например, .git, .env)
-            $regexes[] = '/^' . self::LINE_PREFIX . '(?:<DIR>|\d+)\s+\.[^\r\n]*$/mi';
-        }
-
-        return $regexes;
-    }
-
-    private function applyNameFilters(Output $output): void
-    {
-        if ([] === $this->nameFilters) {
-            return;
-        }
-
-        $filters = &$this->nameFilters;
-        $isMatch = Str::__asClosure('isMatch');
-        /** @var \Closure(string,string): bool $isMatch */
-        $trim = LarStr::__asClosure('trim');
-        /** @var \Closure(string): string $trim */
-
-        $value = &$output->value;
-        $value = (string) \preg_replace_callback(
-            // Выделяет префикс строки (дата+время+размер) и захватывает имя файла/папки в конце строки для фильтрации
-            '/^(' . self::LINE_PREFIX . '(?:<DIR>|\d+)\s+)(.+)$/miu',
-            static function (array $m) use (&$filters, $isMatch, $trim): string {
-                $name = $trim($m[2]);
-
-                if ('' === $name) {
-                    return '';
-                }
-
-                foreach ($filters as &$filter) {
-                    $matched = false;
-
-                    foreach ($filter['regexes'] as $regex) {
-                        if ($isMatch($regex, $name)) {
-                            $matched = true;
-                            break;
-                        }
-                    }
-
-                    if ($filter['not'] ? $matched : !$matched) {
-                        return '';
-                    }
-                }
-
-                return $m[0];
-            },
-            $value
-        );
-
-        Tool::cleanEmptyLine($value);
-        $value = $trim($value);
-    }
-
-    /**
      * Проверяет, проходит ли запись все установленные фильтры.
      */
     private function acceptEntry(SplFileInfo $spl): bool
     {
+        if (($this->mode & Mode::IGNORE_DOT_FILES) && \str_starts_with($spl->filename, '.')) {
+            return false;
+        }
+
         foreach ($this->objFilters as $filter) {
             if (!$filter($spl)) {
                 return false;
@@ -536,14 +456,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     /**
      * @param string|string[] $patterns
-     * @return array{regexes:string[],not:bool}
+     * @return \Closure(SplFileInfo): bool
      */
-    private function makeNameFilter(string|array $patterns, bool $not, bool $regexOnly): array
+    private function makeNameFilter(string|array $patterns, bool $not, bool $regexOnly): \Closure
     {
-        return [
-            'regexes' => $this->compilePatterns($patterns, $regexOnly, 'Name'),
-            'not' => $not,
-        ];
+        return $this->makeSplFileInfoMatchFilter($patterns, $not, $regexOnly, 'name', 'Name');
     }
 
     /**
