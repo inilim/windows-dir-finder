@@ -12,6 +12,9 @@ use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
 use Inilim\Tool\Str;
 use Inilim\Tool\VD;
+use Inilim\WinDirFinder\EntryParser;
+use Inilim\WinDirFinder\Mode;
+use Inilim\WinDirFinder\PrepareOutput;
 use Inilim\WinDirFinder\SplFileInfo;
 use Inilim\WinDirFinder\Tool;
 use Symfony\Component\Process\Process;
@@ -24,13 +27,6 @@ use Symfony\Component\Process\Process;
 final class WinDirFinder implements \IteratorAggregate, \Countable
 {
     private const
-        // BITS
-        REVERSE_SORTING = 1 << 4,
-        IGNORE_DOT_FILES = 1 << 3,
-        ONLY_DIRS = 1 << 2,
-        ONLY_FILES = 1 << 1,
-        FILES_AND_DIRS = 1 << 0,
-        // Other
 
         /**
          * Префикс строки-записи в выводе `dir` для матчинга строк файлов и папок:
@@ -67,7 +63,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function __construct()
     {
-        $this->mode |= self::FILES_AND_DIRS;
+        $this->mode |= Mode::FILES_AND_DIRS;
     }
 
     /**
@@ -99,8 +95,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function files(): self
     {
-        $this->mode &= ~(self::FILES_AND_DIRS | self::ONLY_DIRS);
-        $this->mode |= self::ONLY_FILES;
+        $this->mode &= ~(Mode::FILES_AND_DIRS | Mode::ONLY_DIRS);
+        $this->mode |= Mode::ONLY_FILES;
         return $this;
     }
 
@@ -109,8 +105,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function directories(): self
     {
-        $this->mode &= ~(self::FILES_AND_DIRS | self::ONLY_FILES);
-        $this->mode |= self::ONLY_DIRS;
+        $this->mode &= ~(Mode::FILES_AND_DIRS | Mode::ONLY_FILES);
+        $this->mode |= Mode::ONLY_DIRS;
         return $this;
     }
 
@@ -120,8 +116,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function ignoreDotFiles(bool $ignore = true): self
     {
         $this->mode = $ignore
-            ? $this->mode | self::IGNORE_DOT_FILES
-            : $this->mode & ~self::IGNORE_DOT_FILES;
+            ? $this->mode | Mode::IGNORE_DOT_FILES
+            : $this->mode & ~Mode::IGNORE_DOT_FILES;
         return $this;
     }
 
@@ -306,8 +302,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function reverseSorting(bool $reverse = true): self
     {
         $this->mode = $reverse
-            ? $this->mode | self::REVERSE_SORTING
-            : $this->mode & ~self::REVERSE_SORTING;
+            ? $this->mode | Mode::REVERSE_SORTING
+            : $this->mode & ~Mode::REVERSE_SORTING;
         return $this;
     }
 
@@ -316,7 +312,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function getIterator(): \Traversable
     {
-        if (null !== $this->sort || ($this->mode & self::REVERSE_SORTING)) {
+        if ('Windows' !== PHP_OS_FAMILY) {
+            throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
+        }
+
+        if (null !== $this->sort || ($this->mode & Mode::REVERSE_SORTING)) {
             return \DIClass(\ArrayIterator::class, [$this->resolve()]);
         }
 
@@ -325,7 +325,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function count(): int
     {
-        if (null !== $this->sort || ($this->mode & self::REVERSE_SORTING)) {
+        if (null !== $this->sort || ($this->mode & Mode::REVERSE_SORTING)) {
             return \count($this->resolve());
         }
 
@@ -359,7 +359,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             \usort($entries, $this->sort);
         }
 
-        if (($this->mode & self::REVERSE_SORTING)) {
+        if (($this->mode & Mode::REVERSE_SORTING)) {
             $entries = \array_reverse($entries);
         }
 
@@ -378,16 +378,17 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         $outputRegexes = $this->buildOutputRegexes();
-        $acceptSplFileInfo = $this->acceptSplFileInfo(...);
+        $acceptEntry = $this->acceptEntry(...);
 
         /** @var array<string, true> $seen */
         $seen = [];
 
-        $parser = \DIClass(DirParser::class);
+        $parser = \DIClass(EntryParser::class);
+        $prepare = \DIClass(PrepareOutput::class);
         foreach ($dirs as $pathToDir) {
             $output = $this->runDir($pathToDir);
-            VD::de($outputRegexes);
-            $output->filter($outputRegexes);
+            $prepare->createTags($output);
+            $prepare->applyRegexFilters($output, $outputRegexes);
             $this->applyNameFilters($output);
             // VD::dde($output);
 
@@ -398,7 +399,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                     continue;
                 }
 
-                if (!$acceptSplFileInfo($spl)) {
+                if (!$acceptEntry($spl)) {
                     continue;
                 }
 
@@ -416,7 +417,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         $regexes = [];
 
-        if ($this->mode & self::IGNORE_DOT_FILES) {
+        if ($this->mode & Mode::IGNORE_DOT_FILES) {
             // Исключает скрытые файлы/папки, начинающиеся с точки (например, .git, .env)
             $regexes[] = '/^' . self::LINE_PREFIX . '(?:<DIR>|\d+)\s+\.[^\r\n]*$/mi';
         }
@@ -430,7 +431,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             return;
         }
 
-        $filters = $this->nameFilters;
+        $filters = &$this->nameFilters;
         $isMatch = Str::__asClosure('isMatch');
         /** @var \Closure(string,string): bool $isMatch */
         $trim = LarStr::__asClosure('trim');
@@ -440,14 +441,14 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $value = (string) \preg_replace_callback(
             // Выделяет префикс строки (дата+время+размер) и захватывает имя файла/папки в конце строки для фильтрации
             '/^(' . self::LINE_PREFIX . '(?:<DIR>|\d+)\s+)(.+)$/miu',
-            static function (array $m) use ($filters, $isMatch, $trim): string {
+            static function (array $m) use (&$filters, $isMatch, $trim): string {
                 $name = $trim($m[2]);
 
                 if ('' === $name) {
                     return '';
                 }
 
-                foreach ($filters as $filter) {
+                foreach ($filters as &$filter) {
                     $matched = false;
 
                     foreach ($filter['regexes'] as $regex) {
@@ -474,7 +475,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     /**
      * Проверяет, проходит ли запись все установленные фильтры.
      */
-    private function acceptSplFileInfo(SplFileInfo $spl): bool
+    private function acceptEntry(SplFileInfo $spl): bool
     {
         foreach ($this->objFilters as $filter) {
             if (!$filter($spl)) {
@@ -487,14 +488,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     private function runDir(string $pathToDir): Output
     {
-        if ('Windows' !== PHP_OS_FAMILY) {
-            throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
-        }
-
         $a_flag = match (true) {
-            $this->mode & self::ONLY_DIRS => '/ad',
-            $this->mode & self::ONLY_FILES => '/a-d',
-            $this->mode & self::FILES_AND_DIRS => '/a', // показать все файлы, включая скрытые и системные.
+            (bool)($this->mode & Mode::ONLY_DIRS) => '/ad',
+            (bool)($this->mode & Mode::ONLY_FILES) => '/a-d',
+            (bool)($this->mode & Mode::FILES_AND_DIRS) => '/a', // показать все файлы, включая скрытые и системные.
         };
 
         $flags = [
@@ -507,6 +504,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $flags = \implode(' ', $flags);
         $command = \sprintf('dir "%s" %s', $pathToDir, $flags);
         $process = \DIClass(Process::class, [[]])::fromShellCommandline($command);
+        $process->setEnv([
+            'LANG'    => 'en_US.UTF-8',
+            'LC_ALL'  => 'en_US.UTF-8',
+            'LC_CTYPE' => 'en_US.UTF-8',
+        ]);
         $process->setTimeout(null);
         $process->run();
 
@@ -526,7 +528,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             );
         }
 
-        return \DIClass(Output::class, [$process->getOutput()]);
+        return \DIClass(Output::class, [$process->getOutput(), $this->mode]);
     }
 
     /**

@@ -11,21 +11,20 @@ use Inilim\WinDirFinder\SplFileInfo;
 /**
  * @internal \Inilim\WinDirFinder
  */
-final class DirParser
+final class EntryParser
 {
     /**
      * Один проход по выводу `dir` через ленивый генератор — без материализации
      * массива строк (для рекурсивного `/s` вывод может быть в десятки МБ).
      *
-     * @return SplFileInfo[]
+     * @return \Generator<int,SplFileInfo>
      */
-    function parse(Output $output, string $searchDir): array
+    function parse(Output $output, string $searchDir): \Generator
     {
         $trim = LarStr::__asClosure('trim');
         /** @var \Closure(string): string $trim */
 
         $currentDir = $searchDir;
-        $entries = [];
         $iterator = Obj::stringAndSeparatorGenerator($output->value, "\n");
         unset($output); // free ram
 
@@ -59,10 +58,8 @@ final class DirParser
             $modifiedAt = $this->parseDateTime($date, $time);
             $path = $this->joinPath($currentDir, $name);
 
-            $entries[] = \DIClass(SplFileInfo::class, [$path, $name, $isDir, $size, $modifiedAt, $searchDir]);
+            yield \DIClass(SplFileInfo::class, [$path, $name, $isDir, $size, $modifiedAt, $searchDir]);
         }
-
-        return $entries;
     }
 
     /**
