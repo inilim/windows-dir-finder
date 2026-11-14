@@ -5,14 +5,11 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\Assert;
-use Inilim\Tool\Check;
 use Inilim\Tool\FS;
 use Inilim\Tool\LarStr;
-use Inilim\Tool\Num;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
 use Inilim\Tool\Str;
-use Inilim\Tool\VD;
 use Inilim\WinDirFinder\EntryParser;
 use Inilim\WinDirFinder\Glob;
 use Inilim\WinDirFinder\Mode;
@@ -390,13 +387,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     /**
      * Проверяет, проходит ли запись все установленные фильтры.
+     * Отсечение dot-файлов и dot-директорий выполняется в EntryParser
+     * на уровне строки — здесь дублирования нет.
      */
     private function acceptEntry(SplFileInfo $spl): bool
     {
-        if (($this->mode & Mode::IGNORE_DOT_FILES) && \str_starts_with($spl->filename, '.')) {
-            return false;
-        }
-
         foreach ($this->objFilters as $filter) {
             if (!$filter($spl)) {
                 return false;
@@ -421,7 +416,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $a_flag,
             '/t:w', // Дата последней записи
         ];
-        // VD::dde($flags);
         $flags = \implode(' ', $flags);
         $command = \sprintf('dir "%s" %s', $pathToDir, $flags);
         // fromShellCommandline не обрабатывает команду, нас это устраивает
@@ -483,9 +477,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $regexes = $this->compilePatterns($patterns, $regexOnly, $label);
         $isMatch = Str::__asClosure('isMatch');
         /** @var \Closure(string,string): bool $isMatch */
-        // Str::isMatch()
 
-        // VD::d($regexes);
         return static function (SplFileInfo $spl) use ($regexes, $not, $field, $isMatch): bool {
             $value = 'name' === $field ? $spl->filename : $spl->pathname;
             $matched = false;
