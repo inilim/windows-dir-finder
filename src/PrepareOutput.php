@@ -21,6 +21,7 @@ class PrepareOutput
     ;
 
     /**
+     * Если $lazyClear === true, удаляет элемент <dir> сразу.
      * @return \Generator<int,($lazyClear is true ? string : array{0:string,1:\Closure})>
      */
     function tagDirIterator(Output $output, bool $lazyClear = false): \Generator
@@ -98,18 +99,17 @@ class PrepareOutput
 
     /**
      * Итерирует по элементам <e>...</e> внутри блока <dir>...</dir>.
-     * Если $lazyClear === true, удаляет элемент из $dirBlock сразу.
-     * Если $lazyClear === false, возвращает [string $entryContent, \Closure $remove].
+     * Если $lazyClear === true, удаляет элемент из $tagDir сразу.
      *
      * @return \Generator<int,($lazyClear is true ? string : array{0:string,1:\Closure})>
      */
-    function entryIterator(string &$dirBlock, bool $lazyClear = false): \Generator
+    function entryIterator(string &$tagDir, bool $lazyClear = false): \Generator
     {
         $offset = 0;
 
         while (\preg_match(
             '/<e>(.*?)<\/e>/s',
-            $dirBlock,
+            $tagDir,
             $match,
             \PREG_OFFSET_CAPTURE,
             $offset
@@ -123,8 +123,7 @@ class PrepareOutput
             $len = \strlen($fullText);
 
             if ($lazyClear) {
-                // Удаляем сразу, колбэк не нужен.
-                $dirBlock = \substr_replace($dirBlock, '', $fullOffset, $len);
+                $tagDir = \substr_replace($tagDir, '', $fullOffset, $len);
                 $offset = $fullOffset;
                 yield $entryContent;
                 continue;
@@ -137,7 +136,7 @@ class PrepareOutput
             $active = true;
 
             $remove = static function () use (
-                &$dirBlock,
+                &$tagDir,
                 $fullOffset,
                 $len,
                 &$deleted,
@@ -146,10 +145,10 @@ class PrepareOutput
                 if (!$active || $deleted) {
                     return;
                 }
-                if ($fullOffset < 0 || $fullOffset + $len > \strlen($dirBlock)) {
+                if ($fullOffset < 0 || $fullOffset + $len > \strlen($tagDir)) {
                     return;
                 }
-                $dirBlock = \substr_replace($dirBlock, '', $fullOffset, $len);
+                $tagDir = \substr_replace($tagDir, '', $fullOffset, $len);
                 $deleted = true;
             };
 
@@ -184,6 +183,40 @@ class PrepareOutput
             // to
             // 
             ['/^.*\s+<dir>\s+\.+\s*$/mi', ''];
+
+        // if ($output->mode & Mode::ONLY_DIRS) {
+        //     // Удаляет итоговую строку вида и в каждом блоке "    7 File(s)      61334 bytes"
+        //     $regexes[] = [\sprintf(
+        //         '/^\d+\s+(?:%s).*$/mi',
+        //         \preg_quote('File(s)', self::DIR_SEP)
+        //     ), ''];
+        // }
+
+        // if ($output->mode & Mode::ONLY_FILES) {
+        //     // Удаляет итоговую строку вида "   15 Dir(s)  152400809984 bytes free"
+        //     $regexes[] = [\sprintf(
+        //         '/^\d+\s+(?:%s).*$/mi',
+        //         \preg_quote('Dir(s)', self::DIR_SEP)
+        //     ), ''];
+        // }
+
+        // Удаляет строку заголовка итогов вида "Total Files Listed:"
+        // $regexes[] = [\sprintf(
+        //     '/^(?:%s).*$/mi',
+        //     \preg_quote('Total Files', self::DIR_SEP)
+        // ), ''];
+
+        // Удаляет строку серийного номера тома вида "Volume Serial Number is 823A-1B19"
+        // $regexes[] = [\sprintf(
+        //     '/^(?:%s).*$/mi',
+        //     \preg_quote('Volume Serial', self::DIR_SEP)
+        // ), ''];
+
+        // Удаляет строку имени тома вида "Volume in drive D is Новый том"
+        // $regexes[] = [\sprintf(
+        //     '/^(?:%s).*$/mi',
+        //     \preg_quote('Volume in drive', self::DIR_SEP)
+        // ), ''];
 
 
         // set tags

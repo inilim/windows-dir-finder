@@ -16,7 +16,6 @@ use Inilim\WinDirFinder\EntryParser;
 use Inilim\WinDirFinder\Mode;
 use Inilim\WinDirFinder\PrepareOutput;
 use Inilim\WinDirFinder\SplFileInfo;
-use Inilim\WinDirFinder\Tool;
 use Symfony\Component\Process\Process;
 
 /**
@@ -206,8 +205,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function modifiedAfter(\DateTimeInterface|string $date): self
     {
         $dateTime = $this->toDateTime($date);
-        $this->objFilters[] = static fn(SplFileInfo $SplFileInfo): bool => null !== $SplFileInfo->modifiedAt
-            && $SplFileInfo->modifiedAt > $dateTime;
+        $this->objFilters[] = static fn(SplFileInfo $spl): bool => null !== $spl->modifiedAt
+            && $spl->modifiedAt > $dateTime;
         return $this;
     }
 
@@ -217,8 +216,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function modifiedBefore(\DateTimeInterface|string $date): self
     {
         $dateTime = $this->toDateTime($date);
-        $this->objFilters[] = static fn(SplFileInfo $SplFileInfo): bool => null !== $SplFileInfo->modifiedAt
-            && $SplFileInfo->modifiedAt < $dateTime;
+        $this->objFilters[] = static fn(SplFileInfo $spl): bool => null !== $spl->modifiedAt
+            && $spl->modifiedAt < $dateTime;
         return $this;
     }
 
@@ -229,9 +228,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         $fromDateTime = $this->toDateTime($from);
         $toDateTime = $this->toDateTime($to);
-        $this->objFilters[] = static fn(SplFileInfo $SplFileInfo): bool => null !== $SplFileInfo->modifiedAt
-            && $SplFileInfo->modifiedAt >= $fromDateTime
-            && $SplFileInfo->modifiedAt <= $toDateTime;
+        $this->objFilters[] = static fn(SplFileInfo $spl): bool => null !== $spl->modifiedAt
+            && $spl->modifiedAt >= $fromDateTime
+            && $spl->modifiedAt <= $toDateTime;
         return $this;
     }
 
@@ -290,7 +289,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @return \Traversable<int, SplFileInfo>
+     * @return \Traversable<int,SplFileInfo>
      */
     function getIterator(): \Traversable
     {
@@ -460,7 +459,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function makeNameFilter(string|array $patterns, bool $not, bool $regexOnly): \Closure
     {
-        return $this->makeSplFileInfoMatchFilter($patterns, $not, $regexOnly, 'name', 'Name');
+        return $this->makeFileMatchFilter($patterns, $not, $regexOnly, 'name', 'Name');
     }
 
     /**
@@ -469,7 +468,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function makePathFilter(string|array $patterns, bool $not, bool $regexOnly): \Closure
     {
-        return $this->makeSplFileInfoMatchFilter($patterns, $not, $regexOnly, 'path', 'Path');
+        return $this->makeFileMatchFilter($patterns, $not, $regexOnly, 'path', 'Path');
     }
 
     /**
@@ -477,14 +476,14 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      * @param 'name'|'path' $field
      * @return \Closure(SplFileInfo): bool
      */
-    private function makeSplFileInfoMatchFilter(string|array $patterns, bool $not, bool $regexOnly, string $field, string $label): \Closure
+    private function makeFileMatchFilter(string|array $patterns, bool $not, bool $regexOnly, string $field, string $label): \Closure
     {
         $regexes = $this->compilePatterns($patterns, $regexOnly, $label);
         /** @var \Closure(string,string): bool $isMatch */
         $isMatch = Str::__asClosure('isMatch');
 
-        return static function (SplFileInfo $SplFileInfo) use ($regexes, $not, $field, $isMatch): bool {
-            $value = 'name' === $field ? $SplFileInfo->filename : $SplFileInfo->pathname;
+        return static function (SplFileInfo $spl) use ($regexes, $not, $field, $isMatch): bool {
+            $value = 'name' === $field ? $spl->filename : $spl->pathname;
             $matched = false;
 
             foreach ($regexes as $regex) {
@@ -532,7 +531,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private function makeSizeFilter(string|int $size): \Closure
     {
         if (\is_int($size)) {
-            return static fn(SplFileInfo $SplFileInfo): bool => $SplFileInfo->size === $size;
+            return static fn(SplFileInfo $spl): bool => $spl->size === $size;
         }
 
         $expression = LarStr::trim($size);
@@ -544,16 +543,16 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $min = '' === $from ? null : $this->parseSizeValue($from);
             $max = '' === $to ? null : $this->parseSizeValue($to);
 
-            return static function (SplFileInfo $SplFileInfo) use ($min, $max): bool {
-                if (null === $SplFileInfo->size) {
+            return static function (SplFileInfo $spl) use ($min, $max): bool {
+                if (null === $spl->size) {
                     return false;
                 }
 
-                if (null !== $min && $SplFileInfo->size < $min) {
+                if (null !== $min && $spl->size < $min) {
                     return false;
                 }
 
-                if (null !== $max && $SplFileInfo->size > $max) {
+                if (null !== $max && $spl->size > $max) {
                     return false;
                 }
 
@@ -569,18 +568,18 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $operator = '' === $m[1] ? '=' : $m[1];
         $value = $this->parseSizeValue($m[2]);
 
-        return static function (SplFileInfo $SplFileInfo) use ($operator, $value): bool {
-            if (null === $SplFileInfo->size) {
+        return static function (SplFileInfo $spl) use ($operator, $value): bool {
+            if (null === $spl->size) {
                 return false;
             }
 
             return match ($operator) {
-                '>' => $SplFileInfo->size > $value,
-                '>=' => $SplFileInfo->size >= $value,
-                '<' => $SplFileInfo->size < $value,
-                '<=' => $SplFileInfo->size <= $value,
-                '!=' => $SplFileInfo->size !== $value,
-                default => $SplFileInfo->size === $value,
+                '>' => $spl->size > $value,
+                '>=' => $spl->size >= $value,
+                '<' => $spl->size < $value,
+                '<=' => $spl->size <= $value,
+                '!=' => $spl->size !== $value,
+                default => $spl->size === $value,
             };
         };
     }
