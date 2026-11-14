@@ -26,7 +26,7 @@ final class EntryParser
         foreach ($prepare->tagDirIterator($output, true) as $tagDir) {
             // Извлекаем путь директории из <ptd>
             \preg_match('/<ptd>(.*?)<\/ptd>/s', $tagDir, $m);
-            $pathToDir = LarStr::trim($m[1]);
+            $pathToDir = $m[1];
             unset($m);
 
             // Пропускаем целый блок директории, если она сама или кто-то из её
@@ -84,12 +84,14 @@ final class EntryParser
             return false;
         }
 
-        foreach (\explode('/', $relative) as $segment) {
-            if (\str_starts_with($segment, '.')) {
-                return true;
-            }
-        }
+        return \str_contains($relative, '/.');
 
-        return false;
+        // foreach (\explode('/', $relative) as $segment) {
+        //     if (\str_starts_with($segment, '.')) {
+        //         return true;
+        //     }
+        // }
+
+        // return false;
     }
 }
