@@ -248,12 +248,14 @@ class PrepareOutput
             // </s> name-file.format
             // to
             // </s><n>name-file.format</n>
+            // INFO \s{1} константа, между размером файла и именем один пробел. Но это не гарантия
             ['/<\/s>\s{1}(.*)$/m', '</s><n>${1}</n>'];
 
         $regexes[] =
             // <is-dir/> name-dir
             // to
             // <is-dir/><n>name-dir</n>
+            // INFO \s{10} константа, между <DIR> и именем выравнивающие пробелы. Но это не гарантия.
             ['/<is-dir\/>\s{10}(.*)$/m', '<is-dir/><n>${1}</n>'];
 
         $regexes[] =

@@ -45,24 +45,25 @@ final class EntryParser
             ];
         }
         if ($ignoreDotFiles) {
-            $qSearchDir = \preg_quote($searchDir, Filter::DIR_SEP);
-            $startDot = \preg_quote('/.', Filter::DIR_SEP);
+            $qSearchDir = \preg_quote($searchDir, Filter::DELIMITER);
             // если папка начинается с точки
+
+            // ".git" and " .git"
             $regexesOutput[] = [
-                \sprintf('#<ptd>%s%s.*?</ptd>#m', $qSearchDir, $startDot),
+                \sprintf('#<ptd>%s/\s*\..*?</ptd>#m', $qSearchDir),
                 ''
             ];
             // если в вложенные папки начинается с точки
+            // ".gitignore" and " .gitignore"
             $regexesOutput[] = [
-                \sprintf('#<ptd>%s.*?%s.*?</ptd>#m', $qSearchDir, $startDot),
+                \sprintf('#<ptd>%s.*?/\s*\..*?</ptd>#m', $qSearchDir),
                 ''
             ];
             unset($qSearchDir, $startDot);
 
-            // файлы которые начинаются с точки
-            // \s* добавлен, чтобы не мешали выравнивающие пробелы команды dir
+            // файлы которые начинаются с точки c учетом пробела спереди
             $regexesOutput[] = [
-                \sprintf('#<e>.*?<n>\s*%s.*?</n></e>#m', \preg_quote('.', Filter::DIR_SEP)),
+                \sprintf('#<e>.*?<n>\s*%s.*?</n></e>#m', \preg_quote('.', Filter::DELIMITER)),
                 ''
             ];
         }

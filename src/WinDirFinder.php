@@ -148,7 +148,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function name(string|array $names): self
     {
         foreach ((array)$names as $name) {
-            $this->filter->names[] = \preg_quote($name, Filter::DIR_SEP);
+            $this->filter->names[] = \preg_quote($name, Filter::DELIMITER);
         }
         return $this;
     }
@@ -171,7 +171,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function notName(string|array $names): self
     {
         foreach ((array)$names as $name) {
-            $this->filter->notNames[] = \preg_quote($name, Filter::DIR_SEP);
+            $this->filter->notNames[] = \preg_quote($name, Filter::DELIMITER);
         }
         return $this;
     }
@@ -194,7 +194,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function path(string|array $paths): self
     {
         foreach ((array)$paths as $path) {
-            $this->filter->paths[] = \preg_quote($path, Filter::DIR_SEP);
+            $this->filter->paths[] = \preg_quote($path, Filter::DELIMITER);
         }
         return $this;
     }
@@ -217,7 +217,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function notPath(string|array $paths): self
     {
         foreach ((array)$paths as $path) {
-            $this->filter->notPaths[] = \preg_quote($path, Filter::DIR_SEP);
+            $this->filter->notPaths[] = \preg_quote($path, Filter::DELIMITER);
         }
         return $this;
     }

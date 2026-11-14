@@ -9,7 +9,7 @@ namespace Inilim\WinDirFinder;
  */
 class Filter
 {
-    const DIR_SEP = '#';
+    const DELIMITER = '#';
 
     /**
      * @var string[]
