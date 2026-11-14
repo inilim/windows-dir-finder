@@ -497,13 +497,16 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $flags = [
             '/s', // рекурсивно
             // '/b', // упрощенный формат списка
-            '/-c', // убирает пробельный разделитель в числах "17 595 bytes" > "17595 bytes"
+            '/-c', // убирает пробельный разделитель в числах "17 595" > "17595"
             $a_flag,
             '/t:w', // Дата последней записи
         ];
         $flags = \implode(' ', $flags);
         $command = \sprintf('dir "%s" %s', $pathToDir, $flags);
+        // fromShellCommandline не обрабатывает команду, нас это устраивает
         $process = \DIClass(Process::class, [[]])::fromShellCommandline($command);
+        // утилита dir может отдавать техническую информацию на разных языках, в зависимости от локали окружения.
+        // Мы ставим env чтобы гарантировать вывод в латинице
         $process->setEnv([
             'LANG'    => 'en_US.UTF-8',
             'LC_ALL'  => 'en_US.UTF-8',
