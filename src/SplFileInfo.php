@@ -88,8 +88,8 @@ final class SplFileInfo extends \SplFileInfo
      */
     function getDepth(): int
     {
-        $searchDir = \rtrim($this->searchDir, '\\/');
-        $path = \rtrim($this->pathname, '\\/');
+        $searchDir = $this->searchDir;
+        $path = $this->pathname;
 
         if ($searchDir === $path) {
             return 0;

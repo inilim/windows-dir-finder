@@ -65,7 +65,13 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
                 throw Obj::sprintfInvalidArgumentException('Directory does not exist: %s', [$dir]);
             }
 
-            $this->dirs[] = Path::normalize($path);
+            $ptd = Path::normalize($path);
+
+            if (in_array($ptd, $this->dirs, true)) {
+                throw Obj::sprintfInvalidArgumentException('Dublicate dir "%s"', [$dir]);
+            }
+
+            $this->dirs[] = $ptd;
         }
 
         return $this;
@@ -297,6 +303,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
         }
 
+        if ([] === $this->dirs) {
+            throw Obj::sprintfLogicException('No directories to search. Call in() first.');
+        }
+
         if (null !== $this->sort || ($this->mode & Mode::REVERSE_SORTING)) {
             return \DIClass(\ArrayIterator::class, [$this->resolve()]);
         }
@@ -306,6 +316,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
     function count(): int
     {
+        if ([] === $this->dirs) {
+            throw Obj::sprintfLogicException('No directories to search. Call in() first.');
+        }
+
         if (null !== $this->sort || ($this->mode & Mode::REVERSE_SORTING)) {
             return \count($this->resolve());
         }
@@ -352,16 +366,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function yieldEntries(): \Generator
     {
-        $dirs = $this->dirs;
-
-        if ([] === $dirs) {
-            throw Obj::sprintfLogicException('No directories to search. Call in() first.');
-        }
+        $dirs = &$this->dirs;
 
         $acceptEntry = $this->acceptEntry(...);
-
-        /** @var array<string, true> $seen */
-        $seen = [];
 
         $parser = \DIClass(EntryParser::class);
         $prepare = \DIClass(PrepareOutput::class);
@@ -369,18 +376,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $output = $this->runDir($pathToDir);
             $prepare->createTags($output);
 
-            foreach ($parser->parse($output, $pathToDir) as $spl) {
-                $key = \strtolower($spl->pathname);
-
-                if (isset($seen[$key])) {
-                    continue;
-                }
+            foreach ($parser->parseWithLazyClear($output) as $spl) {
 
                 if (!$acceptEntry($spl)) {
                     continue;
                 }
-
-                $seen[$key] = true;
 
                 yield $spl;
             }
@@ -450,7 +450,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             );
         }
 
-        return \DIClass(Output::class, [$process->getOutput(), $this->mode]);
+        return \DIClass(Output::class, [$process->getOutput(), $this->mode, $pathToDir]);
     }
 
     /**

@@ -12,5 +12,6 @@ final class Output
     function __construct(
         public string $value,
         public readonly int $mode,
+        public readonly string $pathToDir,
     ) {}
 }
