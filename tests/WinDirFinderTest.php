@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace Inilim\Test;
 
 use Inilim\WinDirFinder\Output;
@@ -67,8 +69,15 @@ final class WinDirFinderTest extends TestCase
     }
 
     /**
-     * Создает фикстуру "на лету": в git нельзя сохранить имена
-     * файлов/папок с ведущим пробелом, поэтому создаём их при каждом тесте.
+     * Создает фикстуры для проверки поведения ignoreDotFiles в отношении
+     * имён, начинающихся с пробела, с пробела+точки и просто с точки.
+     *
+     * ВАЖНО:
+     *  - " foo"   — валидное имя, НЕ должно фильтроваться ignoreDotFiles;
+     *  - " .foo"  — пробел + точка — скрытое, должно фильтроваться;
+     *  - ".foo"   — просто точка — скрытое, должно фильтроваться.
+     *
+     * Ведущий пробел в именах нельзя сохранить в git, поэтому создаём на лету.
      */
     private function createSpaceFixtures(): string
     {
@@ -85,12 +94,20 @@ final class WinDirFinderTest extends TestCase
         \file_put_contents($dir . '/regular/file.txt', 'regular');
         \file_put_contents($dir . '/regular_file.txt', 'regular file');
 
-        // папка, имя которой начинается с пробела
+        // валидные имена с ведущим пробелом (пробел сам по себе — не скрытый)
         \mkdir($dir . '/ leading_space_dir', 0777, true);
         \file_put_contents($dir . '/ leading_space_dir/inner.txt', 'space dir');
-
-        // файл, имя которого начинается с пробела
         \file_put_contents($dir . '/ leading_space_file.txt', 'space file');
+
+        // скрытые: пробел + точка
+        \mkdir($dir . '/ .space_dot_dir', 0777, true);
+        \file_put_contents($dir . '/ .space_dot_dir/inner.txt', 'space dot dir');
+        \file_put_contents($dir . '/ .space_dot_file.txt', 'space dot file');
+
+        // скрытые: просто точка
+        \mkdir($dir . '/.dot_dir', 0777, true);
+        \file_put_contents($dir . '/.dot_dir/inner.txt', 'dot dir');
+        \file_put_contents($dir . '/.dot_file.txt', 'dot file');
 
         $this->spaceFixtureDir = $dir;
 
@@ -516,11 +533,18 @@ final class WinDirFinderTest extends TestCase
     }
 
     // ---------------------------------------------------------------------
-    // Кейсы: файлы и папки, имя которых начинается с пробела " name..."
-    // Фикстуры создаются на лету, т.к. git не сохраняет такие имена.
+    // Кейсы: имена начинающиеся с пробела " foo" (валидные),
+    // с " .foo" (пробел + точка — скрытые) и ".foo" (скрытые).
+    //
+    // Правило ignoreDotFiles:
+    //   - " foo"   — НЕ скрытый, не фильтруется;
+    //   - " .foo"  — скрытый (пробел не отменяет точку), фильтруется;
+    //   - ".foo"   — скрытый, фильтруется.
+    //
+    // Фикстуры создаются на лету, т.к. git не сохраняет имена с ведущим пробелом.
     // ---------------------------------------------------------------------
 
-    function testIgnoreDotFilesExcludesLeadingSpaceFiles(): void
+    function testIgnoreDotFilesDoesNotExcludeLeadingSpaceFiles(): void
     {
         $dir = $this->createSpaceFixtures();
 
@@ -532,9 +556,17 @@ final class WinDirFinderTest extends TestCase
         $this->assertContains('regular/file.txt', $paths);
         $this->assertContains('regular_file.txt', $paths);
 
-        // файлы/папки с ведущим пробелом должны быть отфильтрованы
-        $this->assertNotContains(' leading_space_file.txt', $paths);
-        $this->assertNotContains(' leading_space_dir/inner.txt', $paths);
+        // Пробел в начале — валидное имя, НЕ должно фильтроваться
+        $this->assertContains(' leading_space_file.txt', $paths);
+        $this->assertContains(' leading_space_dir/inner.txt', $paths);
+
+        // Пробел + точка — скрытые, должны фильтроваться
+        $this->assertNotContains(' .space_dot_file.txt', $paths);
+        $this->assertNotContains(' .space_dot_dir/inner.txt', $paths);
+
+        // Просто точка — скрытые, должны фильтроваться
+        $this->assertNotContains('.dot_file.txt', $paths);
+        $this->assertNotContains('.dot_dir/inner.txt', $paths);
     }
 
     function testIgnoreDotFilesDisabledIncludesLeadingSpaceFiles(): void
@@ -549,12 +581,16 @@ final class WinDirFinderTest extends TestCase
         $this->assertContains('regular/file.txt', $paths);
         $this->assertContains('regular_file.txt', $paths);
 
-        // при отключённом ignoreDotFiles файлы/папки с ведущим пробелом должны присутствовать
+        // при отключённом ignoreDotFiles все имена присутствуют
         $this->assertContains(' leading_space_file.txt', $paths);
         $this->assertContains(' leading_space_dir/inner.txt', $paths);
+        $this->assertContains(' .space_dot_file.txt', $paths);
+        $this->assertContains(' .space_dot_dir/inner.txt', $paths);
+        $this->assertContains('.dot_file.txt', $paths);
+        $this->assertContains('.dot_dir/inner.txt', $paths);
     }
 
-    function testIgnoreDotFilesExcludesLeadingSpaceDirs(): void
+    function testIgnoreDotFilesDoesNotExcludeLeadingSpaceDirs(): void
     {
         $dir = $this->createSpaceFixtures();
 
@@ -564,7 +600,13 @@ final class WinDirFinderTest extends TestCase
         $paths = $this->collectRelativePaths($finder, $dir, true);
 
         $this->assertContains('regular', $paths);
-        $this->assertNotContains(' leading_space_dir', $paths);
+
+        // Пробел в начале — валидное имя, НЕ должно фильтроваться
+        $this->assertContains(' leading_space_dir', $paths);
+
+        // Пробел + точка и просто точка — скрытые
+        $this->assertNotContains(' .space_dot_dir', $paths);
+        $this->assertNotContains('.dot_dir', $paths);
     }
 
     function testIgnoreDotFilesDisabledIncludesLeadingSpaceDirs(): void
@@ -578,9 +620,11 @@ final class WinDirFinderTest extends TestCase
 
         $this->assertContains('regular', $paths);
         $this->assertContains(' leading_space_dir', $paths);
+        $this->assertContains(' .space_dot_dir', $paths);
+        $this->assertContains('.dot_dir', $paths);
     }
 
-    function testIgnoreDotFilesExcludesLeadingSpaceInFilesAndDirsMode(): void
+    function testIgnoreDotFilesDoesNotExcludeLeadingSpaceInFilesAndDirsMode(): void
     {
         $dir = $this->createSpaceFixtures();
 
@@ -593,9 +637,18 @@ final class WinDirFinderTest extends TestCase
         $this->assertContains('regular_file.txt', $paths);
         $this->assertContains('regular/file.txt', $paths);
 
-        $this->assertNotContains(' leading_space_dir', $paths);
-        $this->assertNotContains(' leading_space_file.txt', $paths);
-        $this->assertNotContains(' leading_space_dir/inner.txt', $paths);
+        // Пробел в начале — валидное имя, НЕ фильтруется
+        $this->assertContains(' leading_space_dir', $paths);
+        $this->assertContains(' leading_space_file.txt', $paths);
+        $this->assertContains(' leading_space_dir/inner.txt', $paths);
+
+        // Пробел + точка и просто точка — скрытые
+        $this->assertNotContains(' .space_dot_dir', $paths);
+        $this->assertNotContains(' .space_dot_file.txt', $paths);
+        $this->assertNotContains(' .space_dot_dir/inner.txt', $paths);
+        $this->assertNotContains('.dot_dir', $paths);
+        $this->assertNotContains('.dot_file.txt', $paths);
+        $this->assertNotContains('.dot_dir/inner.txt', $paths);
     }
 
     function testIgnoreDotFilesDisabledIncludesLeadingSpaceInFilesAndDirsMode(): void
@@ -614,5 +667,13 @@ final class WinDirFinderTest extends TestCase
         $this->assertContains(' leading_space_dir', $paths);
         $this->assertContains(' leading_space_file.txt', $paths);
         $this->assertContains(' leading_space_dir/inner.txt', $paths);
+
+        $this->assertContains(' .space_dot_dir', $paths);
+        $this->assertContains(' .space_dot_file.txt', $paths);
+        $this->assertContains(' .space_dot_dir/inner.txt', $paths);
+
+        $this->assertContains('.dot_dir', $paths);
+        $this->assertContains('.dot_file.txt', $paths);
+        $this->assertContains('.dot_dir/inner.txt', $paths);
     }
 }

@@ -63,14 +63,14 @@ final class EntryParser
         }
         if ($ignoreDotFiles) {
             $qSearchDir = \preg_quote($searchDir, Filter::DELIMITER);
-            // если папка начинается с точки
+            // если папка начинается с точки (пробел перед точкой — тоже скрытый)
 
             // ".git" and " .git"
             $regexesOutput[] = [
                 \sprintf('#<ptd>%s/\s*\..*?</ptd>#m', $qSearchDir),
                 ''
             ];
-            // если в вложенные папки начинается с точки
+            // если вложенная папка начинается с точки
             // ".gitignore" and " .gitignore"
             $regexesOutput[] = [
                 \sprintf('#<ptd>%s.*?/\s*\..*?</ptd>#m', $qSearchDir),
@@ -78,7 +78,8 @@ final class EntryParser
             ];
             unset($qSearchDir);
 
-            // файлы которые начинаются с точки c учетом пробела спереди
+            // файлы которые начинаются с точки с учетом пробела спереди.
+            // ВАЖНО: пробел сам по себе — валидный символ имени, не фильтруем.
             $regexesOutput[] = [
                 \sprintf('#<e>.*?<n>\s*%s.*?</n></e>#m', \preg_quote('.', Filter::DELIMITER)),
                 ''
