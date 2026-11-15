@@ -18,7 +18,8 @@ use Inilim\WinDirFinder\Tool;
 class PrepareOutput
 {
     private const
-        DIR_SEP = '/'
+        DIR_SEP = '/',
+        EOL = "\n"
         // 
     ;
 
@@ -397,7 +398,7 @@ class PrepareOutput
 
         $value = &$output->value;
 
-        $value = Str::unixNewLines($value, "\n");
+        $value = Str::unixNewLines($value, self::EOL);
         $value = LarStr::trim($value);
         $value = \strtr($value, ['\\' => self::DIR_SEP]);
     }
@@ -418,7 +419,7 @@ class PrepareOutput
 
         // Тех данные, последние 3 строки
 
-        $last_information = Tool::lastNLines($value, 3, "\n");
+        $last_information = Tool::lastNLines($value, 3, self::EOL);
         if (null !== $last_information) {
             $len = \strlen($last_information);
             $value = \substr_replace($value, '', -$len, $len);
