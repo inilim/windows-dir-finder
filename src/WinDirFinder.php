@@ -18,8 +18,6 @@ use Inilim\WinDirFinder\SplFileInfo;
 use Symfony\Component\Process\Process;
 
 /**
- * Поиск файлов и директорий на Windows с использованием команды `dir`.
- *
  * @implements \IteratorAggregate<int,SplFileInfo>
  */
 final class WinDirFinder implements \IteratorAggregate, \Countable
