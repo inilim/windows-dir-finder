@@ -7,7 +7,6 @@ namespace Inilim\WinDirFinder;
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Str;
-use Inilim\Tool\VD;
 use Inilim\WinDirFinder\Mode;
 use Inilim\WinDirFinder\PrepareMode;
 use Inilim\WinDirFinder\Tool;
@@ -30,7 +29,7 @@ class PrepareOutput
     function tagDirIterator(Output $output, bool $lazyClear = false): \Generator
     {
         if (!($output->prepare_mode & PrepareMode::CREATE_TAGS)) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Output tags must be created before iterating directories.');
         }
 
         $offset = 0;
@@ -172,73 +171,101 @@ class PrepareOutput
     function totalFiles(Output $output): int
     {
         if ($output->prepare_mode & PrepareMode::TOTAL_FILES) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Total files count has already been calculated.');
         }
 
         if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Last information must be extracted before calculating total files.');
         }
 
         if ($output->mode & Mode::ONLY_DIRS) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Cannot calculate total files when the finder is configured to search directories only.');
+        }
+
+        $lastInformation = $output->last_information;
+
+        if (null === $lastInformation || '' === $lastInformation) {
+            throw Obj::sprintfRuntimeException('Last information is not available for total files calculation.');
+        }
+
+        if (!\preg_match('/(\d+)\s+File\(s\)/i', $lastInformation, $match)) {
+            throw Obj::sprintfRuntimeException('Unable to determine total files from the DIR output.');
         }
 
         $output->prepare_mode |= PrepareMode::TOTAL_FILES;
-        // 2093 File(s)
+        $output->count_files = (int) $match[1];
 
-        \preg_match('/(\d+)\s+File\(s\)/i', $output->value, $match);
-
-        VD::de($match);
-        // TODO
+        return $output->count_files;
     }
 
     function totalDirs(Output $output): int
     {
         if ($output->prepare_mode & PrepareMode::TOTAL_DIRS) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Total directories count has already been calculated.');
         }
 
         if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Last information must be extracted before calculating total directories.');
         }
 
         if ($output->mode & Mode::ONLY_FILES) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Cannot calculate total directories when the finder is configured to search files only.');
+        }
+
+        $lastInformation = $output->last_information;
+
+        if (null === $lastInformation || '' === $lastInformation) {
+            throw Obj::sprintfRuntimeException('Last information is not available for total directories calculation.');
+        }
+
+        if (!\preg_match('/(\d+)\s+Dir\(s\)/i', $lastInformation, $match)) {
+            throw Obj::sprintfRuntimeException('Unable to determine total directories from the DIR output.');
         }
 
         $output->prepare_mode |= PrepareMode::TOTAL_DIRS;
+        $output->count_dirs = (int) $match[1];
 
-        // 230 Dir(s)
-        \preg_match('/(\d+)\s+Dir\(s\)/i', $output->value, $match);
-
-        VD::de($match);
-        // TODO
+        return $output->count_dirs;
     }
 
     function totalEntries(Output $output): int
     {
         if ($output->prepare_mode & PrepareMode::TOTAL_ENTRIES) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Total entries count has already been calculated.');
         }
 
         if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Last information must be extracted before calculating total entries.');
         }
-        $output->prepare_mode |= PrepareMode::TOTAL_ENTRIES;
 
         $total = 0;
 
-        // TODO
+        if (!($output->mode & Mode::ONLY_DIRS)) {
+            $total += ($output->prepare_mode & PrepareMode::TOTAL_FILES)
+                ? $output->count_files
+                : $this->totalFiles($output);
+        }
+
+        if (!($output->mode & Mode::ONLY_FILES)) {
+            $total += ($output->prepare_mode & PrepareMode::TOTAL_DIRS)
+                ? $output->count_dirs
+                : $this->totalDirs($output);
+        }
+
+        $output->prepare_mode |= PrepareMode::TOTAL_ENTRIES;
+        $output->count_entries = $total;
+
+        return $total;
     }
 
     function createTags(Output $output): void
     {
         if (!($output->prepare_mode & PrepareMode::FIRST)) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('First output preparation must be completed before creating tags.');
         }
 
         if ($output->prepare_mode & PrepareMode::CREATE_TAGS) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Output tags have already been created.');
         }
 
         $output->prepare_mode |= PrepareMode::CREATE_TAGS;
@@ -363,7 +390,7 @@ class PrepareOutput
     function first(Output $output): void
     {
         if ($output->prepare_mode & PrepareMode::FIRST) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('First output preparation has already been completed.');
         }
 
         $output->prepare_mode |= PrepareMode::FIRST;
@@ -378,11 +405,11 @@ class PrepareOutput
     function lastInformation(Output $output): void
     {
         if (!($output->prepare_mode & PrepareMode::FIRST)) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('First output preparation must be completed before extracting last information.');
         }
 
         if ($output->prepare_mode & PrepareMode::LAST_INFORMATION) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Last information has already been extracted.');
         }
 
         $output->prepare_mode |= PrepareMode::LAST_INFORMATION;

@@ -6,7 +6,6 @@ namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\Obj;
 use Inilim\Tool\Str;
-use Inilim\Tool\VD;
 use Inilim\WinDirFinder\Filter;
 
 /**
@@ -21,17 +20,13 @@ final class EntryParser
     function parse(Output $output, bool $lazyClear, array $vcsPatterns, Filter $filter): \Generator
     {
         if (!($output->prepare_mode & PrepareMode::CREATE_TAGS)) {
-            throw Obj::sprintfLogicException('TODO');
+            throw Obj::sprintfLogicException('Output tags must be created before parsing entries.');
         }
 
         $prepare = \DIClass(PrepareOutput::class);
         $searchDir = $output->path_to_dir;
         $mode = $output->mode;
         $ignoreDotFiles = (bool) ($mode & Mode::IGNORE_DOT_FILES);
-        // Str::isMatch()
-        // $fnIsMatch = Str::__asClosure('isMatch');
-        /** @var \Closure(string,string):bool $fnIsMatch */
-
 
         // Какие фильтры можем принять на весь output, применяем тут
 
@@ -64,7 +59,7 @@ final class EntryParser
                 \sprintf('#<ptd>%s.*?/\s*\..*?</ptd>#m', $qSearchDir),
                 ''
             ];
-            unset($qSearchDir, $startDot);
+            unset($qSearchDir);
 
             // файлы которые начинаются с точки c учетом пробела спереди
             $regexesOutput[] = [
@@ -116,10 +111,6 @@ final class EntryParser
             $pathToDir = $m[1];
             unset($m);
 
-            // if ($ignoreDotFiles && $this->isDotPath($pathToDir, $searchDir)) {
-            //     continue;
-            // }
-
             foreach ($prepare->tagEntryIterator($tagDir, $lazyClear) as $tagEntry) {
                 $isDir = \str_contains($tagEntry, '<is-dir/>');
                 if ($isDir) {
@@ -138,10 +129,6 @@ final class EntryParser
                 if (!$this->passesNameFilters($nameFile, $filter)) {
                     continue;
                 }
-
-                // if ($ignoreDotFiles && \str_starts_with($nameFile, '.')) {
-                //     continue;
-                // }
 
                 $pathToFile = $pathToDir . '/' . $nameFile;
 
