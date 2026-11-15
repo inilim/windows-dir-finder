@@ -159,14 +159,14 @@ final class EntryParser
                 $size = $isDir ? null : (int)$em[2];
                 $modifiedAt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $dateTimeStr);
 
-                yield \DIClass(SplFileInfo::class, [
+                yield new SplFileInfo(
                     $pathToFile,
                     $nameFile,
                     $isDir,
                     $size,
                     $modifiedAt,
                     $searchDir,
-                ]);
+                );
             } // foreach entry
         } // foreach dir
     }
