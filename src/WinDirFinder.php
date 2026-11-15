@@ -423,10 +423,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             );
         }
 
-        return \DIClass(Output::class, [
+        return new Output(
             $process->getOutput(),
             $this->mode,
-            $pathToDir,
-        ]);
+            $pathToDir
+        );
     }
 }
