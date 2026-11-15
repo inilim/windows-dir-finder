@@ -296,7 +296,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function getIterator(): \Traversable
     {
         if (($this->mode & Mode::SORT) || ($this->mode & Mode::REVERSE_SORTING)) {
-            return \DIClass(\ArrayIterator::class, [$this->resolve()]);
+            return new \ArrayIterator($this->resolve());
         }
 
         return $this->yieldEntries();
@@ -355,7 +355,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function yieldEntries(): \Generator
     {
-        $parser = \DIClass(EntryParser::class);
         $defaultVcs = $this->mode & Mode::IGNORE_VCS_FILES
             ? self::$defaultVcsPatterns
             : [];
@@ -363,6 +362,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             ? self::$customVcsPatterns
             : [];
         $filter = $this->filter;
+        $parser = \DIClass(EntryParser::class);
         $prepare = \DIClass(PrepareOutput::class);
 
         foreach ($this->yieldOutputs() as $output) {
