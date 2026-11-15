@@ -13,6 +13,7 @@ final class WinDirFinderTest extends TestCase
     private string $flatFixtureDir;
     private string $sizeFixtureDir;
     private string $vcsFixtureDir;
+    private ?string $spaceFixtureDir = null;
 
     protected function setUp(): void
     {
@@ -24,6 +25,76 @@ final class WinDirFinderTest extends TestCase
         $this->flatFixtureDir = __DIR__ . '/flat_fixtures';
         $this->sizeFixtureDir = __DIR__ . '/size_fixtures';
         $this->vcsFixtureDir  = __DIR__ . '/vcs_fixtures';
+    }
+
+    protected function tearDown(): void
+    {
+        if (null !== $this->spaceFixtureDir) {
+            $this->removeDir($this->spaceFixtureDir);
+            $this->spaceFixtureDir = null;
+        }
+    }
+
+    /**
+     * Рекурсивно удаляет директорию.
+     */
+    private function removeDir(string $dir): void
+    {
+        if (!\is_dir($dir)) {
+            return;
+        }
+
+        $items = \scandir($dir);
+        if (false === $items) {
+            return;
+        }
+
+        foreach ($items as $item) {
+            if ('.' === $item || '..' === $item) {
+                continue;
+            }
+
+            $path = $dir . \DIRECTORY_SEPARATOR . $item;
+
+            if (\is_dir($path)) {
+                $this->removeDir($path);
+            } else {
+                \unlink($path);
+            }
+        }
+
+        \rmdir($dir);
+    }
+
+    /**
+     * Создает фикстуру "на лету": в git нельзя сохранить имена
+     * файлов/папок с ведущим пробелом, поэтому создаём их при каждом тесте.
+     */
+    private function createSpaceFixtures(): string
+    {
+        $dir = __DIR__ . '/space_fixtures';
+
+        if (\is_dir($dir)) {
+            $this->removeDir($dir);
+        }
+
+        \mkdir($dir, 0777, true);
+
+        // обычная папка и обычный файл
+        \mkdir($dir . '/regular', 0777, true);
+        \file_put_contents($dir . '/regular/file.txt', 'regular');
+        \file_put_contents($dir . '/regular_file.txt', 'regular file');
+
+        // папка, имя которой начинается с пробела
+        \mkdir($dir . '/ leading_space_dir', 0777, true);
+        \file_put_contents($dir . '/ leading_space_dir/inner.txt', 'space dir');
+
+        // файл, имя которого начинается с пробела
+        \file_put_contents($dir . '/ leading_space_file.txt', 'space file');
+
+        $this->spaceFixtureDir = $dir;
+
+        return $dir;
     }
 
     /**
@@ -442,5 +513,106 @@ final class WinDirFinderTest extends TestCase
 
         $this->assertNotContains('custom_vcs/file.txt', $paths);
         $this->assertContains('regular/file.txt', $paths);
+    }
+
+    // ---------------------------------------------------------------------
+    // Кейсы: файлы и папки, имя которых начинается с пробела " name..."
+    // Фикстуры создаются на лету, т.к. git не сохраняет такие имена.
+    // ---------------------------------------------------------------------
+
+    function testIgnoreDotFilesExcludesLeadingSpaceFiles(): void
+    {
+        $dir = $this->createSpaceFixtures();
+
+        $finder = $this->newWinFinder();
+        $finder->in($dir)->files()->ignoreVCS(false)->ignoreDotFiles(true);
+
+        $paths = $this->collectRelativePaths($finder, $dir, true);
+
+        $this->assertContains('regular/file.txt', $paths);
+        $this->assertContains('regular_file.txt', $paths);
+
+        // файлы/папки с ведущим пробелом должны быть отфильтрованы
+        $this->assertNotContains(' leading_space_file.txt', $paths);
+        $this->assertNotContains(' leading_space_dir/inner.txt', $paths);
+    }
+
+    function testIgnoreDotFilesDisabledIncludesLeadingSpaceFiles(): void
+    {
+        $dir = $this->createSpaceFixtures();
+
+        $finder = $this->newWinFinder();
+        $finder->in($dir)->files()->ignoreVCS(false)->ignoreDotFiles(false);
+
+        $paths = $this->collectRelativePaths($finder, $dir, true);
+
+        $this->assertContains('regular/file.txt', $paths);
+        $this->assertContains('regular_file.txt', $paths);
+
+        // при отключённом ignoreDotFiles файлы/папки с ведущим пробелом должны присутствовать
+        $this->assertContains(' leading_space_file.txt', $paths);
+        $this->assertContains(' leading_space_dir/inner.txt', $paths);
+    }
+
+    function testIgnoreDotFilesExcludesLeadingSpaceDirs(): void
+    {
+        $dir = $this->createSpaceFixtures();
+
+        $finder = $this->newWinFinder();
+        $finder->in($dir)->directories()->ignoreVCS(false)->ignoreDotFiles(true);
+
+        $paths = $this->collectRelativePaths($finder, $dir, true);
+
+        $this->assertContains('regular', $paths);
+        $this->assertNotContains(' leading_space_dir', $paths);
+    }
+
+    function testIgnoreDotFilesDisabledIncludesLeadingSpaceDirs(): void
+    {
+        $dir = $this->createSpaceFixtures();
+
+        $finder = $this->newWinFinder();
+        $finder->in($dir)->directories()->ignoreVCS(false)->ignoreDotFiles(false);
+
+        $paths = $this->collectRelativePaths($finder, $dir, true);
+
+        $this->assertContains('regular', $paths);
+        $this->assertContains(' leading_space_dir', $paths);
+    }
+
+    function testIgnoreDotFilesExcludesLeadingSpaceInFilesAndDirsMode(): void
+    {
+        $dir = $this->createSpaceFixtures();
+
+        $finder = $this->newWinFinder();
+        $finder->in($dir)->ignoreVCS(false)->ignoreDotFiles(true);
+
+        $paths = $this->collectRelativePaths($finder, $dir, true);
+
+        $this->assertContains('regular', $paths);
+        $this->assertContains('regular_file.txt', $paths);
+        $this->assertContains('regular/file.txt', $paths);
+
+        $this->assertNotContains(' leading_space_dir', $paths);
+        $this->assertNotContains(' leading_space_file.txt', $paths);
+        $this->assertNotContains(' leading_space_dir/inner.txt', $paths);
+    }
+
+    function testIgnoreDotFilesDisabledIncludesLeadingSpaceInFilesAndDirsMode(): void
+    {
+        $dir = $this->createSpaceFixtures();
+
+        $finder = $this->newWinFinder();
+        $finder->in($dir)->ignoreVCS(false)->ignoreDotFiles(false);
+
+        $paths = $this->collectRelativePaths($finder, $dir, true);
+
+        $this->assertContains('regular', $paths);
+        $this->assertContains('regular_file.txt', $paths);
+        $this->assertContains('regular/file.txt', $paths);
+
+        $this->assertContains(' leading_space_dir', $paths);
+        $this->assertContains(' leading_space_file.txt', $paths);
+        $this->assertContains(' leading_space_dir/inner.txt', $paths);
     }
 }
