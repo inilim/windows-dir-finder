@@ -129,6 +129,8 @@ final class EntryParser
             unset($m);
 
             foreach ($prepare->tagEntryIterator($tagDir, $lazyClear) as $tagEntry) {
+                [$tagEntry] = $lazyClear ? [$tagEntry] : $tagEntry;
+
                 $isDir = \str_contains($tagEntry, '<is-dir/>');
                 if ($isDir) {
                     $tagEntry = \strtr($tagEntry, ['<is-dir/>' => '']);
@@ -184,10 +186,14 @@ final class EntryParser
      */
     private function passesNameFilters(string $nameFile, Filter $filter): bool
     {
+        // Str::isMatch
+        $isMatch = Str::__asClosure('isMatch');
+        /** @var \Closure(string,string):bool $isMatch */
+
         if ([] !== $filter->names) {
             $matched = false;
             foreach ($filter->names as $pattern) {
-                if (Str::isMatch('#' . $pattern . '#', $nameFile)) {
+                if ($isMatch('#' . $pattern . '#', $nameFile)) {
                     $matched = true;
                     break;
                 }
@@ -200,7 +206,7 @@ final class EntryParser
         if ([] !== $filter->nameRegexes) {
             $matched = false;
             foreach ($filter->nameRegexes as $regex) {
-                if (Str::isMatch($regex, $nameFile)) {
+                if ($isMatch($regex, $nameFile)) {
                     $matched = true;
                     break;
                 }
@@ -211,13 +217,13 @@ final class EntryParser
         }
 
         foreach ($filter->notNames as $pattern) {
-            if (Str::isMatch('#' . $pattern . '#', $nameFile)) {
+            if ($isMatch('#' . $pattern . '#', $nameFile)) {
                 return false;
             }
         }
 
         foreach ($filter->notNameRegexes as $regex) {
-            if (Str::isMatch($regex, $nameFile)) {
+            if ($isMatch($regex, $nameFile)) {
                 return false;
             }
         }
@@ -234,8 +240,12 @@ final class EntryParser
      */
     private function passesPathFilters(string $pathToFile, Filter $filter, array $customVcsPatterns): bool
     {
+        // Str::isMatch
+        $isMatch = Str::__asClosure('isMatch');
+        /** @var \Closure(string,string):bool $isMatch */
+
         foreach ($customVcsPatterns as $pattern) {
-            if (Str::isMatch('#' . \preg_quote($pattern, Filter::DELIMITER) . '#', $pathToFile)) {
+            if ($isMatch('#' . \preg_quote($pattern, Filter::DELIMITER) . '#', $pathToFile)) {
                 return false;
             }
         }
@@ -243,7 +253,7 @@ final class EntryParser
         if ([] !== $filter->paths) {
             $matched = false;
             foreach ($filter->paths as $pattern) {
-                if (Str::isMatch('#' . $pattern . '#', $pathToFile)) {
+                if ($isMatch('#' . $pattern . '#', $pathToFile)) {
                     $matched = true;
                     break;
                 }
@@ -256,7 +266,7 @@ final class EntryParser
         if ([] !== $filter->pathRegexes) {
             $matched = false;
             foreach ($filter->pathRegexes as $regex) {
-                if (Str::isMatch($regex, $pathToFile)) {
+                if ($isMatch($regex, $pathToFile)) {
                     $matched = true;
                     break;
                 }
@@ -267,13 +277,13 @@ final class EntryParser
         }
 
         foreach ($filter->notPaths as $pattern) {
-            if (Str::isMatch('#' . $pattern . '#', $pathToFile)) {
+            if ($isMatch('#' . $pattern . '#', $pathToFile)) {
                 return false;
             }
         }
 
         foreach ($filter->notPathRegexes as $regex) {
-            if (Str::isMatch($regex, $pathToFile)) {
+            if ($isMatch($regex, $pathToFile)) {
                 return false;
             }
         }
