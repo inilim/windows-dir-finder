@@ -37,7 +37,14 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private ?\Closure $sort = null;
     private Filter $filter;
-    private static array $vcsPatterns = ['.svn', '_svn', 'CVS', '_darcs', '.arch-params', '.monotone', '.bzr', '.git', '.hg'];
+    /**
+     * @var string[]
+     */
+    private static array $defaultVcsPatterns = ['.svn', '_svn', 'CVS', '_darcs', '.arch-params', '.monotone', '.bzr', '.git', '.hg'];
+    /**
+     * @var string[]
+     */
+    private static array $customVcsPatterns = [];
 
     function __construct()
     {
@@ -55,10 +62,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     static function addVCSPattern(string|array $pattern): void
     {
         foreach ((array) $pattern as $p) {
-            self::$vcsPatterns[] = $p;
+            self::$customVcsPatterns[] = $p;
         }
 
-        self::$vcsPatterns = Arr::unique(self::$vcsPatterns);
+        self::$customVcsPatterns = Arr::unique(self::$customVcsPatterns);
     }
 
     /**
@@ -81,7 +88,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
 
             $ptd = Path::normalize($path);
 
-            if (in_array($ptd, $this->dirs, true)) {
+            if (\in_array($ptd, $this->dirs, true)) {
                 throw Obj::sprintfInvalidArgumentException('Dublicate dir "%s"', [$dir]);
             }
 
@@ -351,8 +358,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private function yieldEntries(): \Generator
     {
         $parser = \DIClass(EntryParser::class);
-        $vcs = $this->mode & Mode::IGNORE_VCS_FILES
-            ? self::$vcsPatterns
+        $defaultVcs = $this->mode & Mode::IGNORE_VCS_FILES
+            ? self::$defaultVcsPatterns
+            : [];
+        $customVcs = $this->mode & Mode::IGNORE_VCS_FILES
+            ? self::$customVcsPatterns
             : [];
         $filter = $this->filter;
         $prepare = \DIClass(PrepareOutput::class);
@@ -362,7 +372,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $prepare->first($output);
             $prepare->createTags($output);
 
-            foreach ($parser->parse($output, true, $vcs, $filter) as $spl) {
+            foreach ($parser->parse($output, true, $defaultVcs, $customVcs, $filter) as $spl) {
                 yield $spl;
             }
         }
@@ -413,6 +423,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             );
         }
 
-        return new Output($process->getOutput(), $this->mode, $pathToDir);
+        return \DIClass(Output::class, [
+            $process->getOutput(),
+            $this->mode,
+            $pathToDir,
+        ]);
     }
 }

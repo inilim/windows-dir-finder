@@ -14,10 +14,11 @@ use Inilim\WinDirFinder\Filter;
 final class EntryParser
 {
     /**
-     * @param string[] $vcsPatterns
+     * @param string[] $defaultVcsPatterns
+     * @param string[] $customVcsPatterns
      * @return \Generator<int,SplFileInfo>
      */
-    function parse(Output $output, bool $lazyClear, array $vcsPatterns, Filter $filter): \Generator
+    function parse(Output $output, bool $lazyClear, array $defaultVcsPatterns, array $customVcsPatterns, Filter $filter): \Generator
     {
         if (!($output->prepare_mode & PrepareMode::CREATE_TAGS)) {
             throw Obj::sprintfLogicException('Output tags must be created before parsing entries.');
@@ -31,6 +32,22 @@ final class EntryParser
         // Какие фильтры можем принять на весь output, применяем тут
 
         $regexesOutput = [];
+        if ([] !== $defaultVcsPatterns) {
+            $quotedVcs = \array_map(
+                static fn(string $pattern): string => \preg_quote($pattern, Filter::DELIMITER),
+                $defaultVcsPatterns
+            );
+            $vcsAlt = \implode('|', $quotedVcs);
+
+            $regexesOutput[] = [
+                \sprintf('#<dir><ptd>[^<]*?/(?:\s*(?:%s))(?:/|</ptd>).*?</dir>#si', $vcsAlt),
+                ''
+            ];
+            $regexesOutput[] = [
+                \sprintf('#<e>(?:(?!</e>).)*?<n>\s*(?:%s)\s*</n>(?:(?!</e>).)*?</e>#si', $vcsAlt),
+                ''
+            ];
+        }
         if ([] !== $filter->notNames) {
             $regexesOutput[] = [
                 \sprintf('#<e>.*?<n>.*?(%s).*?</n></e>#m', \implode('|', $filter->notNames)),
@@ -132,8 +149,8 @@ final class EntryParser
 
                 $pathToFile = $pathToDir . '/' . $nameFile;
 
-                // Фильтры path notPath pathRegex notPathRegex
-                if (!$this->passesPathFilters($pathToFile, $filter)) {
+                // Фильтры path notPath pathRegex notPathRegex + кастомные VCS-паттерны
+                if (!$this->passesPathFilters($pathToFile, $filter, $customVcsPatterns)) {
                     continue;
                 }
 
@@ -142,7 +159,14 @@ final class EntryParser
                 $size = $isDir ? null : (int)$em[2];
                 $modifiedAt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $dateTimeStr);
 
-                yield new SplFileInfo($pathToFile, $nameFile, $isDir, $size, $modifiedAt, $searchDir);
+                yield \DIClass(SplFileInfo::class, [
+                    $pathToFile,
+                    $nameFile,
+                    $isDir,
+                    $size,
+                    $modifiedAt,
+                    $searchDir,
+                ]);
             } // foreach entry
         } // foreach dir
     }
@@ -205,9 +229,17 @@ final class EntryParser
      * Проверяет проходят ли entry path-фильтры.
      *
      * Логика аналогична passesNameFilters(), только проверяется полный путь файла/директории.
+     *
+     * @param string[] $customVcsPatterns
      */
-    private function passesPathFilters(string $pathToFile, Filter $filter): bool
+    private function passesPathFilters(string $pathToFile, Filter $filter, array $customVcsPatterns): bool
     {
+        foreach ($customVcsPatterns as $pattern) {
+            if (Str::isMatch('#' . \preg_quote($pattern, Filter::DELIMITER) . '#', $pathToFile)) {
+                return false;
+            }
+        }
+
         if ([] !== $filter->paths) {
             $matched = false;
             foreach ($filter->paths as $pattern) {
