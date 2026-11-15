@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
+use Inilim\Tool\Obj;
 use Inilim\Tool\Str;
 use Inilim\Tool\VD;
 use Inilim\WinDirFinder\Filter;
@@ -19,8 +20,12 @@ final class EntryParser
      */
     function parse(Output $output, bool $lazyClear, array $vcsPatterns, Filter $filter): \Generator
     {
+        if (!($output->prepare_mode & PrepareMode::CREATE_TAGS)) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
         $prepare = \DIClass(PrepareOutput::class);
-        $searchDir = $output->pathToDir;
+        $searchDir = $output->path_to_dir;
         $mode = $output->mode;
         $ignoreDotFiles = (bool) ($mode & Mode::IGNORE_DOT_FILES);
         // Str::isMatch()

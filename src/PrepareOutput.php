@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
+use Inilim\Tool\Obj;
 use Inilim\Tool\Str;
 use Inilim\Tool\VD;
+use Inilim\WinDirFinder\Mode;
+use Inilim\WinDirFinder\PrepareMode;
 use Inilim\WinDirFinder\Tool;
 
 /**
@@ -26,6 +29,10 @@ class PrepareOutput
      */
     function tagDirIterator(Output $output, bool $lazyClear = false): \Generator
     {
+        if (!($output->prepare_mode & PrepareMode::CREATE_TAGS)) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
         $offset = 0;
         $value  = &$output->value;
 
@@ -162,13 +169,83 @@ class PrepareOutput
         }
     }
 
+    function totalFiles(Output $output): int
+    {
+        if ($output->prepare_mode & PrepareMode::TOTAL_FILES) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        if ($output->mode & Mode::ONLY_DIRS) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        $output->prepare_mode |= PrepareMode::TOTAL_FILES;
+        // 2093 File(s)
+
+        \preg_match('/(\d+)\s+File\(s\)/i', $output->value, $match);
+
+        VD::de($match);
+        // TODO
+    }
+
+    function totalDirs(Output $output): int
+    {
+        if ($output->prepare_mode & PrepareMode::TOTAL_DIRS) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        if ($output->mode & Mode::ONLY_FILES) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        $output->prepare_mode |= PrepareMode::TOTAL_DIRS;
+
+        // 230 Dir(s)
+        \preg_match('/(\d+)\s+Dir\(s\)/i', $output->value, $match);
+
+        VD::de($match);
+        // TODO
+    }
+
+    function totalEntries(Output $output): int
+    {
+        if ($output->prepare_mode & PrepareMode::TOTAL_ENTRIES) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+        $output->prepare_mode |= PrepareMode::TOTAL_ENTRIES;
+
+        $total = 0;
+
+        // TODO
+    }
+
     function createTags(Output $output): void
     {
+        if (!($output->prepare_mode & PrepareMode::FIRST)) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        if ($output->prepare_mode & PrepareMode::CREATE_TAGS) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        $output->prepare_mode |= PrepareMode::CREATE_TAGS;
+
         $value = &$output->value;
 
-        $value = Str::unixNewLines($value, "\n");
-        $value = LarStr::trim($value);
-        $value = \strtr($value, ['\\' => self::DIR_SEP]);
+        // 
 
         $regexes = [];
 
@@ -271,6 +348,7 @@ class PrepareOutput
         // <fc> - files count
         // <fts> - files total size bytes
         // <ptd> - path to dir
+        // <dir> - dir block entries
 
         $value = \preg_replace(
             \array_column($regexes, 0),
@@ -280,5 +358,46 @@ class PrepareOutput
 
         Tool::cleanEmptyLine($value);
         $value = LarStr::trim($value);
+    }
+
+    function first(Output $output): void
+    {
+        if ($output->prepare_mode & PrepareMode::FIRST) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        $output->prepare_mode |= PrepareMode::FIRST;
+
+        $value = &$output->value;
+
+        $value = Str::unixNewLines($value, "\n");
+        $value = LarStr::trim($value);
+        $value = \strtr($value, ['\\' => self::DIR_SEP]);
+    }
+
+    function lastInformation(Output $output): void
+    {
+        if (!($output->prepare_mode & PrepareMode::FIRST)) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        if ($output->prepare_mode & PrepareMode::LAST_INFORMATION) {
+            throw Obj::sprintfLogicException('TODO');
+        }
+
+        $output->prepare_mode |= PrepareMode::LAST_INFORMATION;
+
+        $value = &$output->value;
+
+        // Тех данные, последние 3 строки
+
+        $last_information = Tool::lastNLines($value, 3, "\n");
+        if (null !== $last_information) {
+            $len = \strlen($last_information);
+            $value = \substr_replace($value, '', -$len, $len);
+            $value = LarStr::rtrim($value);
+        }
+
+        $output->last_information = $last_information;
     }
 }

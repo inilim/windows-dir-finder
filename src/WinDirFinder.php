@@ -338,6 +338,29 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private function yieldEntries(): \Generator
     {
+        $parser = \DIClass(EntryParser::class);
+        $vcs = $this->mode & Mode::IGNORE_VCS_FILES
+            ? self::$vcsPatterns
+            : [];
+        $filter = $this->filter;
+        $prepare = \DIClass(PrepareOutput::class);
+
+        foreach ($this->yieldOutputs() as $output) {
+
+            $prepare->first($output);
+            $prepare->createTags($output);
+
+            foreach ($parser->parse($output, true, $vcs, $filter) as $spl) {
+                yield $spl;
+            }
+        }
+    }
+
+    /**
+     * @return \Generator<int,Output>
+     */
+    function yieldOutputs(): \Generator
+    {
         if ('Windows' !== PHP_OS_FAMILY) {
             throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
         }
@@ -345,21 +368,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             throw Obj::sprintfLogicException('No directories to search. Call in() first.');
         }
 
-        $dirs = &$this->dirs;
-        $parser = \DIClass(EntryParser::class);
-        $prepare = \DIClass(PrepareOutput::class);
-        $vcs = $this->mode & Mode::IGNORE_VCS_FILES
-            ? self::$vcsPatterns
-            : [];
-        $filter = $this->filter;
-
-        foreach ($dirs as $pathToDir) {
-            $output = $this->runDir($pathToDir);
-            $prepare->createTags($output);
-
-            foreach ($parser->parse($output, true, $vcs, $filter) as $spl) {
-                yield $spl;
-            }
+        foreach ($this->dirs as $pathToDir) {
+            yield $this->runDir($pathToDir);
         }
     }
 
@@ -408,6 +418,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             );
         }
 
-        return \DIClass(Output::class, [$process->getOutput(), $this->mode, $pathToDir]);
+        return new Output($process->getOutput(), $this->mode, $pathToDir);
     }
 }
