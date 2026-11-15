@@ -171,7 +171,7 @@ class PrepareOutput
     function totalFiles(Output $output): int
     {
         if ($output->prepare_mode & PrepareMode::TOTAL_FILES) {
-            throw Obj::sprintfLogicException('Total files count has already been calculated.');
+            return $output->count_files;
         }
 
         if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
@@ -201,7 +201,7 @@ class PrepareOutput
     function totalDirs(Output $output): int
     {
         if ($output->prepare_mode & PrepareMode::TOTAL_DIRS) {
-            throw Obj::sprintfLogicException('Total directories count has already been calculated.');
+            return $output->count_dirs;
         }
 
         if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
@@ -231,7 +231,7 @@ class PrepareOutput
     function totalEntries(Output $output): int
     {
         if ($output->prepare_mode & PrepareMode::TOTAL_ENTRIES) {
-            throw Obj::sprintfLogicException('Total entries count has already been calculated.');
+            return $output->count_entries;
         }
 
         if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
@@ -260,12 +260,12 @@ class PrepareOutput
 
     function createTags(Output $output): void
     {
-        if (!($output->prepare_mode & PrepareMode::FIRST)) {
-            throw Obj::sprintfLogicException('First output preparation must be completed before creating tags.');
+        if ($output->prepare_mode & PrepareMode::CREATE_TAGS) {
+            return;
         }
 
-        if ($output->prepare_mode & PrepareMode::CREATE_TAGS) {
-            throw Obj::sprintfLogicException('Output tags have already been created.');
+        if (!($output->prepare_mode & PrepareMode::FIRST)) {
+            throw Obj::sprintfLogicException('First output preparation must be completed before creating tags.');
         }
 
         $output->prepare_mode |= PrepareMode::CREATE_TAGS;
@@ -390,7 +390,7 @@ class PrepareOutput
     function first(Output $output): void
     {
         if ($output->prepare_mode & PrepareMode::FIRST) {
-            throw Obj::sprintfLogicException('First output preparation has already been completed.');
+            return;
         }
 
         $output->prepare_mode |= PrepareMode::FIRST;
@@ -404,12 +404,12 @@ class PrepareOutput
 
     function lastInformation(Output $output): void
     {
-        if (!($output->prepare_mode & PrepareMode::FIRST)) {
-            throw Obj::sprintfLogicException('First output preparation must be completed before extracting last information.');
+        if ($output->prepare_mode & PrepareMode::LAST_INFORMATION) {
+            return;
         }
 
-        if ($output->prepare_mode & PrepareMode::LAST_INFORMATION) {
-            throw Obj::sprintfLogicException('Last information has already been extracted.');
+        if (!($output->prepare_mode & PrepareMode::FIRST)) {
+            throw Obj::sprintfLogicException('First output preparation must be completed before extracting last information.');
         }
 
         $output->prepare_mode |= PrepareMode::LAST_INFORMATION;

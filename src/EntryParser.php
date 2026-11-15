@@ -248,29 +248,4 @@ final class EntryParser
 
         return true;
     }
-
-    private function isDotPath(string $pathToDir, string $searchDir): bool
-    {
-        $prefix = $searchDir . '/';
-
-        if (!\str_starts_with($pathToDir, $prefix)) {
-            return false;
-        }
-
-        $relative = \substr($pathToDir, \strlen($prefix));
-
-        if ('' === $relative) {
-            return false;
-        }
-
-        return \str_contains($relative, '/.') || \str_starts_with($relative, '.');
-
-        // foreach (\explode('/', $relative) as $segment) {
-        //     if (\str_starts_with($segment, '.')) {
-        //         return true;
-        //     }
-        // }
-
-        // return false;
-    }
 }
