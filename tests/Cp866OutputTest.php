@@ -29,22 +29,69 @@ use PHPUnit\Framework\TestCase;
 final class Cp866OutputTest extends TestCase
 {
     /**
-     * Собирает $count уникальных кириллических имён (слово + три разных буквы + индекс).
-     *
+     * TODO Сделать генератор, слишком большой массив получается
      * @return string[]
      */
     private function generateCyrillicNames(int $count): array
     {
+        // TODO добавить числа, добавить пробелы, добавить разрешенные спец. символы
         $syllables = [
-            'данные', 'файл', 'тест', 'пример', 'документ', 'отчёт', 'архив',
-            'письмо', 'запрос', 'проект', 'изображение', 'запись', 'список',
-            'задача', 'шаблон', 'версия', 'модуль', 'сервис', 'ресурс', 'конфиг',
+            'данные',
+            'файл',
+            'тест',
+            'пример',
+            'документ',
+            'отчёт',
+            'архив',
+            'письмо',
+            'запрос',
+            'проект',
+            'изображение',
+            'запись',
+            'список',
+            'задача',
+            'шаблон',
+            'версия',
+            'модуль',
+            'сервис',
+            'ресурс',
+            'конфиг',
         ];
 
         $letters = [
-            'а', 'б', 'в', 'г', 'д', 'е', 'ё', 'ж', 'з', 'и', 'й',
-            'к', 'л', 'м', 'н', 'о', 'п', 'р', 'с', 'т', 'у', 'ф',
-            'х', 'ц', 'ч', 'ш', 'щ', 'ъ', 'ы', 'ь', 'э', 'ю', 'я',
+            'а',
+            'б',
+            'в',
+            'г',
+            'д',
+            'е',
+            'ё',
+            'ж',
+            'з',
+            'и',
+            'й',
+            'к',
+            'л',
+            'м',
+            'н',
+            'о',
+            'п',
+            'р',
+            'с',
+            'т',
+            'у',
+            'ф',
+            'х',
+            'ц',
+            'ч',
+            'ш',
+            'щ',
+            'ъ',
+            'ы',
+            'ь',
+            'э',
+            'ю',
+            'я',
         ];
 
         $lettersCount = \count($letters);
@@ -136,13 +183,13 @@ final class Cp866OutputTest extends TestCase
             'Фикстура должна содержать невалидные для UTF-8 байты CP866.'
         );
 
-        $output = \DIClass(Output::class, [
+        $output = new Output(
             $cp866Output,
             Mode::FILES_AND_DIRS | Mode::IGNORE_DOT_FILES,
             $searchDirCp866,
-        ]);
+        );
 
-        $prepare = \DIClass(PrepareOutput::class);
+        $prepare = new PrepareOutput;
 
         $prepare->first($output);
 
@@ -172,8 +219,8 @@ final class Cp866OutputTest extends TestCase
             'Все ' . $expectedCount . ' CP866-записей должны быть обёрнуты в теги <e>.'
         );
 
-        $filter = \DIClass(Filter::class);
-        $parser = \DIClass(EntryParser::class);
+        $filter = new Filter;
+        $parser = new EntryParser;
 
         $entries = \iterator_to_array(
             $parser->parse($output, true, [], [], $filter),
