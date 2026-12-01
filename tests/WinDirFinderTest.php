@@ -149,11 +149,13 @@ final class WinDirFinderTest extends TestCase
         return $paths;
     }
 
+    // TODO Зачем эта обертка? убрать!
     private function newWinFinder(): WinDirFinder
     {
         return new WinDirFinder();
     }
 
+    // TODO Зачем эта обертка? убрать!
     private function newSymfonyFinder(): Finder
     {
         return new Finder();

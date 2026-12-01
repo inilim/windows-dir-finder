@@ -35,14 +35,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     private ?\Closure $sort = null;
     private Filter $filter;
-    /**
-     * @var string[]
-     */
-    private static array $defaultVcsPatterns = ['.svn', '_svn', 'CVS', '_darcs', '.arch-params', '.monotone', '.bzr', '.git', '.hg'];
-    /**
-     * @var string[]
-     */
-    private static array $customVcsPatterns = [];
 
     function __construct()
     {
@@ -60,10 +52,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     static function addVCSPattern(string|array $pattern): void
     {
         foreach ((array) $pattern as $p) {
-            self::$customVcsPatterns[] = $p;
+            Filter::$customVcsPatterns[] = $p;
         }
 
-        self::$customVcsPatterns = Arr::unique(self::$customVcsPatterns);
+        Filter::$customVcsPatterns = Arr::unique(Filter::$customVcsPatterns);
     }
 
     /**
@@ -356,10 +348,10 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     private function yieldEntries(): \Generator
     {
         $defaultVcs = $this->mode & Mode::IGNORE_VCS_FILES
-            ? self::$defaultVcsPatterns
+            ? Filter::$defaultVcsPatterns
             : [];
         $customVcs = $this->mode & Mode::IGNORE_VCS_FILES
-            ? self::$customVcsPatterns
+            ? Filter::$customVcsPatterns
             : [];
         $filter = $this->filter;
         $parser = \DIClass(EntryParser::class);

@@ -14,6 +14,15 @@ class Filter
     /**
      * @var string[]
      */
+    public static array $defaultVcsPatterns = ['.svn', '_svn', 'CVS', '_darcs', '.arch-params', '.monotone', '.bzr', '.git', '.hg'];
+    /**
+     * @var string[]
+     */
+    public static array $customVcsPatterns = [];
+
+    /**
+     * @var string[]
+     */
     public array $notNames = [];
     /**
      * @var string[]
