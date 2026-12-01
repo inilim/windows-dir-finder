@@ -29,13 +29,24 @@ use PHPUnit\Framework\TestCase;
 final class Cp866OutputTest extends TestCase
 {
     /**
-     * TODO Сделать генератор, слишком большой массив получается
-     * @return string[]
+     * Генерирует детерминированные имена с кириллицей, цифрами,
+     * пробелами и разрешёнными в Windows спецсимволами.
+     *
+     * @return \Generator<int,string>
      */
-    private function generateCyrillicNames(int $count): array
+    private function generateCyrillicNames(int $count): \Generator
     {
-        // TODO добавить числа, добавить пробелы, добавить разрешенные спец. символы
-        $syllables = [
+        for ($i = 0; $i < $count; $i++) {
+            yield $i => $this->buildCyrillicName($i);
+        }
+    }
+
+    /**
+     * Собирает детерминированное имя по индексу.
+     */
+    private function buildCyrillicName(int $index): string
+    {
+        static $syllables = [
             'данные',
             'файл',
             'тест',
@@ -58,7 +69,7 @@ final class Cp866OutputTest extends TestCase
             'конфиг',
         ];
 
-        $letters = [
+        static $letters = [
             'а',
             'б',
             'в',
@@ -94,20 +105,62 @@ final class Cp866OutputTest extends TestCase
             'я',
         ];
 
+        static $specialChars = [
+            '-',
+            '_',
+            ' ',
+            '(',
+            ')',
+            '[',
+            ']',
+            '+',
+            '=',
+            ',',
+            '.',
+            '!',
+            '#',
+            '$',
+            '%',
+            '&',
+            "'",
+            '@',
+            ';',
+            '^',
+            '`',
+            '{',
+            '}',
+            '~',
+        ];
+
         $lettersCount = \count($letters);
         $syllablesCount = \count($syllables);
+        $specialCharsCount = \count($specialChars);
 
-        $names = [];
-        for ($i = 0; $i < $count; $i++) {
-            $syllable = $syllables[$i % $syllablesCount];
-            $a = $letters[$i % $lettersCount];
-            $b = $letters[\intdiv($i, $lettersCount) % $lettersCount];
-            $c = $letters[\intdiv($i, $lettersCount * $lettersCount) % $lettersCount];
+        $syllable = $syllables[$index % $syllablesCount];
+        $a = $letters[$index % $lettersCount];
+        $b = $letters[\intdiv($index, $lettersCount) % $lettersCount];
+        $c = $letters[\intdiv($index, $lettersCount * $lettersCount) % $lettersCount];
 
-            $names[] = $syllable . '_' . $a . $b . $c . '_' . $i . '.txt';
-        }
+        $special = $specialChars[$index % $specialCharsCount];
+        $spaceCount = 1 + ($index % 3);
+        $number = 1000 + $index;
 
-        return $names;
+        return $syllable
+            . '_'
+            . $a . $b . $c
+            . '_'
+            . $special
+            . \str_repeat(' ', $spaceCount)
+            . $number
+            . '.txt';
+    }
+
+    /**
+     * Возвращает детерминированный размер файла для индекса.
+     */
+    private function sizeForIndex(int $index): int
+    {
+        return 100 + $index;
     }
 
     /**
@@ -139,8 +192,7 @@ final class Cp866OutputTest extends TestCase
      */
     function testPipelineParses1000Cp866NamesWithoutLoss(): void
     {
-        $expectedNames = $this->generateCyrillicNames(1000);
-        $expectedCount = \count($expectedNames);
+        $expectedCount = 1000;
 
         $searchDirUtf8 = 'C:/Проекты/Данные';
         $searchDirCp866 = $this->toCp866($searchDirUtf8);
@@ -155,12 +207,10 @@ final class Cp866OutputTest extends TestCase
         $lines[] = '13.11.2026  12:12    <DIR>          .';
         $lines[] = '13.11.2026  12:12    <DIR>          ..';
 
-        $expectedSizes = [];
         $totalBytes = 0;
 
-        foreach ($expectedNames as $index => $name) {
-            $size = 100 + $index;
-            $expectedSizes[] = $size;
+        foreach ($this->generateCyrillicNames($expectedCount) as $index => $name) {
+            $size = $this->sizeForIndex($index);
             $totalBytes += $size;
 
             $lines[] = \sprintf(
@@ -242,19 +292,21 @@ final class Cp866OutputTest extends TestCase
             );
 
             $this->assertSame(
-                $expectedSizes[$index],
+                $this->sizeForIndex($index),
                 $entry->output_size,
                 'Размер файла #' . $index . ' разобран неверно.'
             );
 
+            $expectedName = $this->buildCyrillicName($index);
+
             $this->assertSame(
-                $expectedNames[$index],
+                $expectedName,
                 $this->fromCp866($entry->output_filename),
                 'Имя файла #' . $index . ' потеряло CP866-байты или исказилось.'
             );
 
             $this->assertSame(
-                $searchDirCp866 . '/' . $this->toCp866($expectedNames[$index]),
+                $searchDirCp866 . '/' . $this->toCp866($expectedName),
                 $entry->output_pathname,
                 'Полный путь файла #' . $index . ' собран неверно.'
             );
