@@ -40,11 +40,11 @@ final class EntryParser
             $vcsAlt = \implode('|', $quotedVcs);
 
             $regexesOutput[] = [
-                \sprintf('#<dir><ptd>[^<]*?/(?:\s*(?:%s))(?:/|</ptd>).*?</dir>#si', $vcsAlt),
+                \sprintf('#<dir><ptd>[^<]*?/(?:\h*(?:%s))(?:/|</ptd>).*?</dir>#si', $vcsAlt),
                 ''
             ];
             $regexesOutput[] = [
-                \sprintf('#<e>(?:(?!</e>).)*?<n>\s*(?:%s)\s*</n>(?:(?!</e>).)*?</e>#si', $vcsAlt),
+                \sprintf('#<e>(?:(?!</e>).)*?<n>\h*(?:%s)\h*</n>(?:(?!</e>).)*?</e>#si', $vcsAlt),
                 ''
             ];
         }
@@ -67,13 +67,13 @@ final class EntryParser
 
             // ".git" and " .git"
             $regexesOutput[] = [
-                \sprintf('#<ptd>%s/\s*\..*?</ptd>#m', $qSearchDir),
+                \sprintf('#<ptd>%s/\h*\..*?</ptd>#m', $qSearchDir),
                 ''
             ];
             // если вложенная папка начинается с точки
             // ".gitignore" and " .gitignore"
             $regexesOutput[] = [
-                \sprintf('#<ptd>%s.*?/\s*\..*?</ptd>#m', $qSearchDir),
+                \sprintf('#<ptd>%s.*?/\h*\..*?</ptd>#m', $qSearchDir),
                 ''
             ];
             unset($qSearchDir);
@@ -81,7 +81,7 @@ final class EntryParser
             // файлы которые начинаются с точки с учетом пробела спереди.
             // ВАЖНО: пробел сам по себе — валидный символ имени, не фильтруем.
             $regexesOutput[] = [
-                \sprintf('#<e>.*?<n>\s*%s.*?</n></e>#m', \preg_quote('.', Filter::DELIMITER)),
+                \sprintf('#<e>.*?<n>\h*%s.*?</n></e>#m', \preg_quote('.', Filter::DELIMITER)),
                 ''
             ];
         }

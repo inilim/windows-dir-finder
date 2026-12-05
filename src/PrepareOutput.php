@@ -7,6 +7,7 @@ namespace Inilim\WinDirFinder;
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Str;
+use Inilim\Tool\VD;
 use Inilim\WinDirFinder\Mode;
 use Inilim\WinDirFinder\PrepareMode;
 use Inilim\WinDirFinder\Tool;
@@ -189,7 +190,7 @@ class PrepareOutput
             throw Obj::sprintfRuntimeException('Last information is not available for total files calculation.');
         }
 
-        if (!\preg_match('/(\d+)\s+File\(s\)/i', $lastInformation, $match)) {
+        if (!\preg_match('/files\h(\d+)/', $lastInformation, $match)) {
             throw Obj::sprintfRuntimeException('Unable to determine total files from the DIR output.');
         }
 
@@ -219,7 +220,7 @@ class PrepareOutput
             throw Obj::sprintfRuntimeException('Last information is not available for total directories calculation.');
         }
 
-        if (!\preg_match('/(\d+)\s+Dir\(s\)/i', $lastInformation, $match)) {
+        if (!\preg_match('/dirs\h(\d+)/', $lastInformation, $match)) {
             throw Obj::sprintfRuntimeException('Unable to determine total directories from the DIR output.');
         }
 
@@ -273,55 +274,20 @@ class PrepareOutput
 
         $value = &$output->value;
 
-        // 
-
         $regexes = [];
 
         // cleanup Очищает вывод команды dir от служебной информации (заголовки томов, итоги и т.д.).
 
         // Удаляет начальные пробелы в каждой строке
-        $regexes[] = ['/^\s+/m', ''];
+        $regexes[] = ['/^\h+/m', ''];
 
         $regexes[] =
             // 13.11.2026  12:12    <DIR> .
             // 13.11.2026  12:12    <DIR> ..
             // to
             // 
-            ['/^.*\s+<dir>\s+\.+\s*$/mi', ''];
+            ['/^.*\h+<dir>\h+\.+\h*$/mi', ''];
 
-        // if ($output->mode & Mode::ONLY_DIRS) {
-        //     // Удаляет итоговую строку вида и в каждом блоке "    7 File(s)      61334 bytes"
-        //     $regexes[] = [\sprintf(
-        //         '/^\d+\s+(?:%s).*$/mi',
-        //         \preg_quote('File(s)', self::DIR_SEP)
-        //     ), ''];
-        // }
-
-        // if ($output->mode & Mode::ONLY_FILES) {
-        //     // Удаляет итоговую строку вида "   15 Dir(s)  152400809984 bytes free"
-        //     $regexes[] = [\sprintf(
-        //         '/^\d+\s+(?:%s).*$/mi',
-        //         \preg_quote('Dir(s)', self::DIR_SEP)
-        //     ), ''];
-        // }
-
-        // Удаляет строку заголовка итогов вида "Total Files Listed:"
-        // $regexes[] = [\sprintf(
-        //     '/^(?:%s).*$/mi',
-        //     \preg_quote('Total Files', self::DIR_SEP)
-        // ), ''];
-
-        // Удаляет строку серийного номера тома вида "Volume Serial Number is 823A-1B19"
-        // $regexes[] = [\sprintf(
-        //     '/^(?:%s).*$/mi',
-        //     \preg_quote('Volume Serial', self::DIR_SEP)
-        // ), ''];
-
-        // Удаляет строку имени тома вида "Volume in drive D is Новый том"
-        // $regexes[] = [\sprintf(
-        //     '/^(?:%s).*$/mi',
-        //     \preg_quote('Volume in drive', self::DIR_SEP)
-        // ), ''];
 
 
         // set tags
@@ -330,38 +296,72 @@ class PrepareOutput
             // 10.11.2026  09:21               559
             // to
             // <dt>2026-11-13 12:12:00</dt><s>559</s>
-            ['/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}:\d{2})\s+(\d+)/m', '<dt>${3}-${2}-${1} ${4}:00</dt><s>${5}</s>'];
+            // TODO формат даты может быть изменен
+            ['/^(\d{2})\.(\d{2})\.(\d{4})\h+(\d{2}:\d{2})\h+(\d+)/m', '<dt>${3}-${2}-${1} ${4}:00</dt><s>${5}</s>'];
+
+
 
         $regexes[] =
             // 13.11.2026  12:12    <DIR>
             // to
             // <dt>2026-11-13 12:12:00</dt><is-dir/>
-            ['/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}:\d{2})\s+<dir>/mi', '<dt>${3}-${2}-${1} ${4}:00</dt><is-dir/>'];
+            ['/^(\d{2})\.(\d{2})\.(\d{4})\h+(\d{2}:\d{2})\h+<dir>/mi', '<dt>${3}-${2}-${1} ${4}:00</dt><is-dir/>'];
+
+
+
         $regexes[] =
             // Directory of D:/aicoder-projects/projects/windows-dir-finder
             // to
             // <dir><ptd>D:/aicoder-projects/projects/windows-dir-finder</ptd>
-            ['/^Directory\sof\s(.*)$/mi', '<dir><ptd>${1}</ptd>'];
+
+            // INFO подстрока "Directory of" может быть на любом языке
+            ['/^.+([A-Z]:.*)$/m', '<dir><ptd>${1}</ptd>'];
+
+        // $value = \preg_replace(
+        //     \array_column($regexes, 0),
+        //     \array_column($regexes, 1),
+        //     $value
+        // );
+        // VD::de($value);
+
+        // �ᥣ� 䠩���:
+        // 4724 䠩���       26033678 ����
+        // 1823 �����     98241851392 ���� ᢮�����
 
         $regexes[] =
             // 3 File(s)           3441 bytes
             // to
             // <fc>3</fc><fts>3441</fts><dir/>
-            ['/^(\d+)\sfile\(s\)\s+(\d+).*$/mi', '<fc>${1}</fc><fts>${2}</fts></dir>'];
+
+            // INFO язык тоже может менятся
+            // INFO этой регуляркой мы задиваем тех информацию в конце
+            // ['/^(\d+)\hfile\(s\)\h+(\d+).*$/mi', '<fc>${1}</fc><fts>${2}</fts></dir>']; // old version
+            ['/^(\d+)\h.*?\h+(\d+).*$/m', '<fc>${1}</fc><fts>${2}</fts></dir>'];
+
+        // $value = \preg_replace(
+        //     \array_column($regexes, 0),
+        //     \array_column($regexes, 1),
+        //     $value
+        // );
+        // VD::de($value);
 
         $regexes[] =
             // </s> name-file.format
             // to
             // </s><n>name-file.format</n>
-            // INFO \s{1} константа, между размером файла и именем один пробел. Но это не гарантия
-            ['/<\/s>\s{1}(.*)$/m', '</s><n>${1}</n>'];
+            // INFO \h{1} константа, между размером файла и именем один пробел. Но это не гарантия
+            ['/<\/s>\h{1}(.*?)$/m', '</s><n>${1}</n>'];
+
+
 
         $regexes[] =
             // <is-dir/> name-dir
             // to
             // <is-dir/><n>name-dir</n>
-            // INFO \s{10} константа, между <DIR> и именем выравнивающие пробелы. Но это не гарантия.
-            ['/<is-dir\/>\s{10}(.*)$/m', '<is-dir/><n>${1}</n>'];
+
+            // INFO \h{10} константа, между <DIR> и именем выравнивающие пробелы. Но это не гарантия.
+            ['/<is-dir\/>\h{10}(.*)$/m', '<is-dir/><n>${1}</n>'];
+
 
         $regexes[] =
             // <dt>2026-11-13 17:54:00</dt><s>2134016</s><n>message.sqlite</n>
@@ -383,6 +383,7 @@ class PrepareOutput
             \array_column($regexes, 1),
             $value
         );
+        // VD::de($value);
 
         Tool::cleanEmptyLine($value);
         $value = LarStr::trim($value);
@@ -417,13 +418,27 @@ class PrepareOutput
 
         $value = &$output->value;
 
-        // Тех данные, последние 3 строки
+        // Тех данные
 
-        $last_information = Tool::lastNLines($value, 3, self::EOL);
+        \preg_match('/<\/dir>((?:(?!<dir>).)*?)$/s', $value, $last_information);
+
+        $last_information = $last_information[1] ?? null;
+
+        // VD::de();
         if (null !== $last_information) {
             $len = \strlen($last_information);
             $value = \substr_replace($value, '', -$len, $len);
             $value = LarStr::rtrim($value);
+
+            $last_information = Str::replaceFirst('<fc>', 'files ', $last_information);
+            $last_information = Str::replaceFirst('<fc>', 'dirs ', $last_information);
+
+            $last_information = \strtr($last_information, [
+                '</dir>' => '',
+                '</fc>' => ' ',
+                '<fts>' => 'bytes ',
+                '</fts>' => '',
+            ]);
         }
 
         $output->last_information = $last_information;
