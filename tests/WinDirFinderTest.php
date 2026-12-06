@@ -49,7 +49,6 @@ final class WinDirFinderTest extends TestCase
         if (!\is_dir($dir)) {
             return;
         }
-
         new Filesystem()->remove($dir);
     }
 
@@ -121,6 +120,7 @@ final class WinDirFinderTest extends TestCase
             if (false === $realPath) {
                 $realPath = $file->getPathname();
             }
+
             $path = \str_replace('\\', '/', \strtolower($realPath));
 
             if (\str_starts_with($path, $baseDir . '/')) {
@@ -261,7 +261,7 @@ final class WinDirFinderTest extends TestCase
     function testNameLiteral(): void
     {
         $symfonyFinder = new Finder();
-        $symfonyFinder->in($this->fixtureDir)->name('file1.txt')->ignoreDotFiles(false)->ignoreVCS(false);
+        $symfonyFinder->in($this->fixtureDir)->name('/file1\.txt/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->name('file1.txt')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -274,13 +274,13 @@ final class WinDirFinderTest extends TestCase
 
     function testNameArray(): void
     {
-        $names = ['file1.txt', 'deep.txt'];
+        $names = ['/file1\.txt/', '/deep\.txt/'];
 
         $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->name($names)->ignoreDotFiles(false)->ignoreVCS(false);
 
         $winFinder = new WinDirFinder();
-        $winFinder->in($this->fixtureDir)->name($names)->ignoreDotFiles(false)->ignoreVCS(false);
+        $winFinder->in($this->fixtureDir)->name(['file1.txt', 'deep.txt'])->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
             $this->collectRelativePaths($symfonyFinder, $this->fixtureDir, true),
@@ -305,7 +305,7 @@ final class WinDirFinderTest extends TestCase
     function testNotNameLiteral(): void
     {
         $symfonyFinder = new Finder();
-        $symfonyFinder->in($this->fixtureDir)->notName('file2.log')->ignoreDotFiles(false)->ignoreVCS(false);
+        $symfonyFinder->in($this->fixtureDir)->notName('/file2\.log/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->notName('file2.log')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -419,7 +419,7 @@ final class WinDirFinderTest extends TestCase
         $symfonyFinder
             ->in($this->fixtureDir)
             ->files()
-            ->name('file1.txt')
+            ->name('/file1\.txt/')
             ->name('/\.log$/')
             ->ignoreDotFiles(false)
             ->ignoreVCS(false);
@@ -477,7 +477,7 @@ final class WinDirFinderTest extends TestCase
         $symfonyFinder
             ->in($this->fixtureDir)
             ->files()
-            ->notName('file1.txt')
+            ->notName('/file1\.txt/')
             ->notName('/\.log$/')
             ->ignoreDotFiles(false)
             ->ignoreVCS(false);
@@ -538,7 +538,7 @@ final class WinDirFinderTest extends TestCase
             ->files()
             ->name('/\.txt$/')
             ->name('/\.log$/')
-            ->notName('deep.txt')
+            ->notName('/deep\.txt/')
             ->notName('/old_/')
             ->ignoreDotFiles(false)
             ->ignoreVCS(false);
@@ -662,10 +662,9 @@ final class WinDirFinderTest extends TestCase
     {
         $files = \glob($this->flatFixtureDir . '/*');
         $this->assertNotFalse($files);
-
         $files = \array_values($files);
-        $baseTime = \time() - 3600;
 
+        $baseTime = \time() - 3600;
         foreach ($files as $index => $file) {
             \touch($file, $baseTime + $index * 120);
         }
@@ -722,7 +721,6 @@ final class WinDirFinderTest extends TestCase
         $outputs = \iterator_to_array($finder->yieldOutputs(), false);
 
         $this->assertCount(2, $outputs);
-
         foreach ($outputs as $output) {
             $this->assertInstanceOf(Output::class, $output);
             $this->assertNotSame('', $output->value);
@@ -736,9 +734,7 @@ final class WinDirFinderTest extends TestCase
     function testInInvalidDirThrows(): void
     {
         $finder = new WinDirFinder();
-
         $this->expectException(\InvalidArgumentException::class);
-
         $finder->in($this->fixtureDir . '/missing_dir');
     }
 
@@ -746,9 +742,7 @@ final class WinDirFinderTest extends TestCase
     {
         $finder = new WinDirFinder();
         $finder->in($this->fixtureDir);
-
         $this->expectException(\InvalidArgumentException::class);
-
         $finder->in($this->fixtureDir);
     }
 
@@ -784,13 +778,11 @@ final class WinDirFinderTest extends TestCase
 
         $this->assertContains('regular/file.txt', $paths);
         $this->assertContains('regular_file.txt', $paths);
-
         $this->assertContains(' leading_space_file.txt', $paths);
         $this->assertContains(' leading_space_dir/inner.txt', $paths);
 
         $this->assertNotContains(' .space_dot_file.txt', $paths);
         $this->assertNotContains(' .space_dot_dir/inner.txt', $paths);
-
         $this->assertNotContains('.dot_file.txt', $paths);
         $this->assertNotContains('.dot_dir/inner.txt', $paths);
     }
@@ -806,7 +798,6 @@ final class WinDirFinderTest extends TestCase
 
         $this->assertContains('regular/file.txt', $paths);
         $this->assertContains('regular_file.txt', $paths);
-
         $this->assertContains(' leading_space_file.txt', $paths);
         $this->assertContains(' leading_space_dir/inner.txt', $paths);
         $this->assertContains(' .space_dot_file.txt', $paths);
@@ -858,7 +849,6 @@ final class WinDirFinderTest extends TestCase
         $this->assertContains('regular', $paths);
         $this->assertContains('regular_file.txt', $paths);
         $this->assertContains('regular/file.txt', $paths);
-
         $this->assertContains(' leading_space_dir', $paths);
         $this->assertContains(' leading_space_file.txt', $paths);
         $this->assertContains(' leading_space_dir/inner.txt', $paths);
@@ -883,15 +873,12 @@ final class WinDirFinderTest extends TestCase
         $this->assertContains('regular', $paths);
         $this->assertContains('regular_file.txt', $paths);
         $this->assertContains('regular/file.txt', $paths);
-
         $this->assertContains(' leading_space_dir', $paths);
         $this->assertContains(' leading_space_file.txt', $paths);
         $this->assertContains(' leading_space_dir/inner.txt', $paths);
-
         $this->assertContains(' .space_dot_dir', $paths);
         $this->assertContains(' .space_dot_file.txt', $paths);
         $this->assertContains(' .space_dot_dir/inner.txt', $paths);
-
         $this->assertContains('.dot_dir', $paths);
         $this->assertContains('.dot_file.txt', $paths);
         $this->assertContains('.dot_dir/inner.txt', $paths);
@@ -962,17 +949,16 @@ final class WinDirFinderTest extends TestCase
     }
 
     // =====================================================================
-    // COMBO FIXTURE — NAME FILTERS (SF comparison with glob adjustment)
+    // COMBO FIXTURE — NAME FILTERS (SF comparison with regex adjustment)
     // =====================================================================
 
     /**
-     * WF name('.php') = substring.  SF name('*.php') = glob with wildcard.
-     * Both match all files whose basename contains '.php'.
+     * WF name('.php') = substring. SF name('/\.php/') = regex for substring equivalence.
      */
     function testComboNamePhp(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->name('*.php')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->name('/\.php/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->name('.php')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -986,7 +972,7 @@ final class WinDirFinderTest extends TestCase
     function testComboNameJson(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->name('*.json')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->name('/\.json/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->name('.json')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1000,7 +986,7 @@ final class WinDirFinderTest extends TestCase
     function testComboNameMd(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->name('*.md')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->name('/\.md/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->name('.md')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1031,7 +1017,7 @@ final class WinDirFinderTest extends TestCase
     function testComboNotNamePhp(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->notName('*.php')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->notName('/\.php/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->notName('.php')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1151,12 +1137,12 @@ final class WinDirFinderTest extends TestCase
     /**
      * name + path = AND between groups.
      * WF: name('.php') + path('src').
-     * SF: name('*.php') + path('src').
+     * SF: name('/\.php/') + path('src').
      */
     function testComboNamePhpAndPathSrc(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->name('*.php')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->name('/\.php/')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->name('.php')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1170,12 +1156,12 @@ final class WinDirFinderTest extends TestCase
     /**
      * name + notPath = AND.
      * WF: name('.php') + notPath('vendor').
-     * SF: name('*.php') + notPath('vendor').
+     * SF: name('/\.php/') + notPath('vendor').
      */
     function testComboNamePhpAndNotPathVendor(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->name('*.php')->notPath('vendor')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->name('/\.php/')->notPath('vendor')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->name('.php')->notPath('vendor')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1189,12 +1175,12 @@ final class WinDirFinderTest extends TestCase
     /**
      * notName + path = AND.
      * WF: notName('View') (substring) + path('src').
-     * SF: notName('*View*') (glob with wildcard) + path('src').
+     * SF: notName('/View/') (regex) + path('src').
      */
     function testComboNotNamePhpAndPathSrc(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->notName('*View*')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->notName('/View/')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->notName('View')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1210,18 +1196,14 @@ final class WinDirFinderTest extends TestCase
      *   name('.php') + nameRegex('/Spec/') = OR inclusion
      *   notName('View') + notNameRegex('/Controller/') = OR exclusion
      *   Between groups: AND
-     *
-     * SF equivalent:
-     *   name('*.php') + name('/Spec/') = OR inclusion
-     *   notName('*View*') + notName('/Controller/') = OR exclusion
      */
     function testComboAllNameFilters(): void
     {
         $sf = new Finder();
         $sf->in($this->comboFixtureDir)->files()
-            ->name('*.php')
+            ->name('/\.php/')
             ->name('/Spec/')
-            ->notName('*View*')
+            ->notName('/View/')
             ->notName('/Controller/')
             ->ignoreDotFiles(false)->ignoreVCS(false);
 
@@ -1277,9 +1259,9 @@ final class WinDirFinderTest extends TestCase
     {
         $sf = new Finder();
         $sf->in($this->comboFixtureDir)->files()
-            ->name('*.php')
-            ->name('*.json')
-            ->notName('*bootstrap*')
+            ->name('/\.php/')
+            ->name('/\.json/')
+            ->notName('/bootstrap/')
             ->notName('/\.env/')
             ->path('src')
             ->path('#config#')
@@ -1312,7 +1294,7 @@ final class WinDirFinderTest extends TestCase
     function testComboIgnoreDotFilesWithFilters(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->name('*.php')->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->name('/\.php/')->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->name('.php')->ignoreVCS(false);
@@ -1381,7 +1363,7 @@ final class WinDirFinderTest extends TestCase
     function testComboEmptyResult(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->name('*nonexistent_xyz_123*')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->name('/nonexistent_xyz_123/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->name('nonexistent_xyz_123')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1398,12 +1380,12 @@ final class WinDirFinderTest extends TestCase
     /**
      * Multiple name() patterns form OR group.
      * WF: name(['.php', '.json']) — substring.
-     * SF: name(['*.php', '*.json']) — glob with wildcards.
+     * SF: name(['/\.php/', '/\.json/']) — regex for substring equivalence.
      */
     function testComboNameMultiplePatterns(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->name(['*.php', '*.json'])->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->name(['/\.php/', '/\.json/'])->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->name(['.php', '.json'])->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1417,7 +1399,7 @@ final class WinDirFinderTest extends TestCase
     function testComboNotNameMultiplePatterns(): void
     {
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->notName(['*.php', '*.json'])->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->notName(['/\.php/', '/\.json/'])->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->notName(['.php', '.json'])->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1492,9 +1474,9 @@ final class WinDirFinderTest extends TestCase
     {
         $sf = new Finder();
         $sf->in($this->comboFixtureDir)
-            ->name('*.php')
-            ->name('*.json')
-            ->notName('*bootstrap*')
+            ->name('/\.php/')
+            ->name('/\.json/')
+            ->notName('/bootstrap/')
             ->path('src')
             ->path('#config#')
             ->notPath('vendor')
@@ -1577,6 +1559,7 @@ final class WinDirFinderTest extends TestCase
         for ($i = 1, $count = \count($array); $i < $count; $i++) {
             $prevSize = $array[$i - 1]->output_size ?? $array[$i - 1]->getSize();
             $currSize = $array[$i]->output_size ?? $array[$i]->getSize();
+
             $this->assertLessThanOrEqual(
                 $currSize,
                 $prevSize,
@@ -1780,14 +1763,14 @@ final class WinDirFinderTest extends TestCase
 
     /**
      * Multiple in() directories with name filter.
-     * WF name('.txt') = substring. SF name('*.txt') = glob.
+     * WF name('.txt') = substring. SF name('/\.txt/') = regex for substring equivalence.
      */
     function testMultipleInWithFilters(): void
     {
         $dirs = [$this->fixtureDir, $this->comboFixtureDir];
 
         $sf = new Finder();
-        $sf->in($dirs)->files()->name('*.txt')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($dirs)->files()->name('/\.txt/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($dirs)->files()->name('.txt')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1842,13 +1825,13 @@ final class WinDirFinderTest extends TestCase
 
     /**
      * name() filter with special chars in filenames.
-     * WF name('+') — substring. SF name('*+*') — glob with wildcard.
+     * WF name('+') — substring. SF name('/\+/') — regex.
      */
     function testNameWithSpecialChars(): void
     {
         // substring '+' in filename
         $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()->name('*+*')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf->in($this->comboFixtureDir)->files()->name('/\+/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()->name('+')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1860,7 +1843,7 @@ final class WinDirFinderTest extends TestCase
 
         // substring '@' in filename
         $sf2 = new Finder();
-        $sf2->in($this->comboFixtureDir)->files()->name('*@*')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf2->in($this->comboFixtureDir)->files()->name('/@/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf2 = new WinDirFinder();
         $wf2->in($this->comboFixtureDir)->files()->name('@')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1872,7 +1855,7 @@ final class WinDirFinderTest extends TestCase
 
         // substring '~' in filename
         $sf3 = new Finder();
-        $sf3->in($this->comboFixtureDir)->files()->name('*~*')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf3->in($this->comboFixtureDir)->files()->name('/~/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf3 = new WinDirFinder();
         $wf3->in($this->comboFixtureDir)->files()->name('~')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -1884,7 +1867,7 @@ final class WinDirFinderTest extends TestCase
 
         // substring 'copy' in filename — should match '(copy).txt'
         $sf4 = new Finder();
-        $sf4->in($this->comboFixtureDir)->files()->name('*copy*')->ignoreDotFiles(false)->ignoreVCS(false);
+        $sf4->in($this->comboFixtureDir)->files()->name('/copy/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf4 = new WinDirFinder();
         $wf4->in($this->comboFixtureDir)->files()->name('copy')->ignoreDotFiles(false)->ignoreVCS(false);
@@ -2016,6 +1999,7 @@ final class WinDirFinderTest extends TestCase
         $wf->in($this->unicodeFixtureDir)->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $wf->toArray();
+
         $this->assertCount($wf->count(), $array);
         $this->assertNotEmpty($array);
     }
@@ -2034,6 +2018,7 @@ final class WinDirFinderTest extends TestCase
         for ($i = 1, $count = \count($array); $i < $count; $i++) {
             $prevSize = $array[$i - 1]->output_size ?? $array[$i - 1]->getSize();
             $currSize = $array[$i]->output_size ?? $array[$i]->getSize();
+
             $this->assertLessThanOrEqual($currSize, $prevSize);
         }
     }

@@ -1,5 +1,4 @@
 # Windows Dir Finder
-
 > Fast file and directory lookup on Windows via the native `dir` command.
 > API inspired by [Symfony Finder](https://symfony.com/doc/current/components/finder.html).
 
@@ -102,6 +101,12 @@ $finder
     ->notName('Test.php')    // substring exclusion
     ->notNameRegex('/^\./'); // regex exclusion (OR with notName)
 ```
+
+> ⚠️ **Difference from Symfony Finder:**
+> In Symfony Finder, `name()` accepts both glob patterns (e.g., `*.php`) and regular expressions.
+> In `WinDirFinder`, `name()` performs a **strict substring** match, and regex matching is explicitly separated into `nameRegex()`.
+> This design avoids ambiguity and glob-to-regex conversion overhead.
+> For example, to find all PHP files, use `->name('.php')` (substring) instead of `->name('*.php')` (glob).
 
 `notName()` and `notNameRegex()` form a **single exclusion group** — a file is excluded if it matches **any** pattern from either method.
 
