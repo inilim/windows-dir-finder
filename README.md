@@ -93,22 +93,28 @@ Duplicate paths are rejected with `InvalidArgumentException`.
 
 ### Filtering by name
 
+`name()` (glob) and `nameRegex()` (regex) form a **single inclusion group** — a file is included if it matches **at least one** pattern from either method (OR logic, same as Symfony Finder):
+
 ```php
 $finder
-    ->name('*.php')          // name match (glob)
-    ->nameRegex('/^src.*/')  // name match (regex)
-    ->notName('*Test.php')   // name exclusion
-    ->notNameRegex('/^\./'); // regex exclusion
+    ->name('*.php')          // glob inclusion
+    ->nameRegex('/^src.*/')  // regex inclusion (OR with name)
+    ->notName('*Test.php')   // glob exclusion
+    ->notNameRegex('/^\./'); // regex exclusion (OR with notName)
 ```
+
+`notName()` and `notNameRegex()` form a **single exclusion group** — a file is excluded if it matches **any** pattern from either method.
 
 ### Filtering by path
 
+`path()` and `pathRegex()` form a **single inclusion group** (OR). `notPath()` and `notPathRegex()` form a **single exclusion group** (OR):
+
 ```php
 $finder
-    ->path('/src/')             // path contains "/src/"
-    ->pathRegex('/\/tests?\//') // path matches regex
-    ->notPath('/vendor/')       // exclude path
-    ->notPathRegex('/\/cache\//');
+    ->path('/src/')             // path inclusion (glob)
+    ->pathRegex('/\/tests?\//') // path inclusion (regex, OR with path)
+    ->notPath('/vendor/')       // path exclusion (glob)
+    ->notPathRegex('/\/cache\//'); // path exclusion (regex, OR with notPath)
 ```
 
 ### Ignoring VCS and hidden files
@@ -214,13 +220,13 @@ foreach ($finder as $item) {
 | `directories(): self` | Directories only |
 | `ignoreDotFiles(bool $ignore): self` | Toggles ignoring hidden files |
 | `ignoreVCS(bool $ignore): self` | Toggles ignoring VCS directories |
-| `name(string\|array $names): self` | Match by name |
+| `name(string\|array $names): self` | Match by name (glob) |
 | `nameRegex(string\|array $regexes): self` | Match by name regex |
-| `notName(string\|array $names): self` | Exclude by name |
+| `notName(string\|array $names): self` | Exclude by name (glob) |
 | `notNameRegex(string\|array $regexes): self` | Exclude by name regex |
-| `path(string\|array $paths): self` | Match by path |
+| `path(string\|array $paths): self` | Match by path (glob) |
 | `pathRegex(string\|array $regexes): self` | Match by path regex |
-| `notPath(string\|array $paths): self` | Exclude by path |
+| `notPath(string\|array $paths): self` | Exclude by path (glob) |
 | `notPathRegex(string\|array $regexes): self` | Exclude by path regex |
 | `sort(\Closure(SplFileInfo,SplFileInfo):int $callback): self` | Custom sort |
 | `sortByName(bool $useNaturalSort = false): self` | Sort by name |
@@ -232,7 +238,20 @@ foreach ($finder as $item) {
 | `toArray(): SplFileInfo[]` | Array of entries |
 | `yieldOutputs(): \Generator` | Stream of raw `Output` (one per root directory) |
 
-All filters combine via **AND**; within one group (`names`, `nameRegex`, etc.) - **OR**.
+### Filter Logic
+
+Filter groups combine via **AND**:
+
+| Group | Methods | Internal Logic |
+|-------|---------|----------------|
+| Name inclusion | `name()`, `nameRegex()` | **OR** — at least one must match |
+| Name exclusion | `notName()`, `notNameRegex()` | **OR** — any match excludes the entry |
+| Path inclusion | `path()`, `pathRegex()` | **OR** — at least one must match |
+| Path exclusion | `notPath()`, `notPathRegex()` | **OR** — any match excludes the entry |
+| VCS ignore | `ignoreVCS(true)` | AND with above |
+| Dot files ignore | `ignoreDotFiles(true)` | AND with above |
+
+This matches the behavior of [Symfony Finder](https://symfony.com/doc/current/components/finder.html).
 
 ---
 

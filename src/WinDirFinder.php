@@ -60,8 +60,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Устанавливает директории для поиска.
-     *
      * @param string|string[] $dirs
      */
     function in(string|array $dirs): self
@@ -89,9 +87,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return $this;
     }
 
-    /**
-     * Ограничивает поиск только файлами.
-     */
     function files(): self
     {
         $this->mode &= ~(Mode::FILES_AND_DIRS | Mode::ONLY_DIRS);
@@ -99,9 +94,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return $this;
     }
 
-    /**
-     * Ограничивает поиск только директориями.
-     */
     function directories(): self
     {
         $this->mode &= ~(Mode::FILES_AND_DIRS | Mode::ONLY_FILES);
@@ -109,9 +101,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return $this;
     }
 
-    /**
-     * Включает или отключает игнорирование скрытых файлов (начинающихся с точки).
-     */
     function ignoreDotFiles(bool $ignore): self
     {
         if ($ignore) {
@@ -122,8 +111,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return $this;
     }
 
-    /**
-     */
     function ignoreVCS(bool $ignoreVCS): self
     {
         if ($ignoreVCS) {
@@ -141,7 +128,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function name(string|array $names): self
     {
         foreach ((array)$names as $name) {
-            $this->filter->names[] = \preg_quote($name, Filter::DELIMITER);
+            $this->filter->names[] = $name;
         }
         return $this;
     }
@@ -164,7 +151,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function notName(string|array $names): self
     {
         foreach ((array)$names as $name) {
-            $this->filter->notNames[] = \preg_quote($name, Filter::DELIMITER);
+            $this->filter->notNames[] = $name;
         }
         return $this;
     }
@@ -186,9 +173,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function path(string|array $paths): self
     {
-        $normalizePath = ClosurePath::normalize();
         foreach ((array)$paths as $path) {
-            $this->filter->paths[] = \preg_quote($normalizePath($path), Filter::DELIMITER);
+            $this->filter->paths[] = $path;
         }
         return $this;
     }
@@ -210,9 +196,8 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notPath(string|array $paths): self
     {
-        $normalizePath = ClosurePath::normalize();
         foreach ((array)$paths as $path) {
-            $this->filter->notPaths[] = \preg_quote($normalizePath($path), Filter::DELIMITER);
+            $this->filter->notPaths[] = $path;
         }
         return $this;
     }
@@ -230,8 +215,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Сортирует результаты с помощью пользовательской функции.
-     *
      * @param \Closure(SplFileInfo, SplFileInfo):int $callback
      */
     function sort(\Closure $callback): self
@@ -241,9 +224,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return $this;
     }
 
-    /**
-     * Сортирует результаты по имени.
-     */
     function sortByName(bool $useNaturalSort = false): self
     {
         $this->sort = static function (SplFileInfo $a, SplFileInfo $b) use ($useNaturalSort): int {
@@ -255,9 +235,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return $this;
     }
 
-    /**
-     * Сортирует результаты по размеру.
-     */
     function sortBySize(): self
     {
         $this->sort = static function (SplFileInfo $a, SplFileInfo $b): int {
@@ -267,9 +244,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         return $this;
     }
 
-    /**
-     * Сортирует результаты по времени изменения.
-     */
     function sortByModifiedTime(): self
     {
         $this->sort = static function (SplFileInfo $a, SplFileInfo $b): int {

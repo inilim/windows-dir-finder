@@ -178,50 +178,36 @@ final class EntryParser
         } // foreach dir
     }
 
-    /**
-     * Проверяет проходят ли entry name-фильтры.
-     *
-     * Логика:
-     *   - names       - должен совпасть хотябы один (OR). Пустой массив - фильтр не задан.
-     *   - nameRegexes - должен совпасть хотябы один (OR). Пустой массив - фильтр не задан.
-     *   - notNames    - не должен совпасть ни один (AND).
-     *   - notNameRegexes - не должен совпасть ни один (AND).
-     *
-     * Между группами (names, nameRegexes, notNames, notNameRegexes) - AND.
-     */
     private function passesNameFilters(string $nameFile, Filter $filter): bool
     {
         $isMatch = ClosureStr::isMatch();
-        // $matched = null;
 
-        if ([] !== $filter->names) {
+        if ([] !== $filter->names || [] !== $filter->nameRegexes) {
             $matched = false;
-            foreach ($filter->names as $pattern) {
-                if ($isMatch('#' . $pattern . '#', $nameFile)) {
+
+            foreach ($filter->names as $name) {
+                if (\str_contains($nameFile, $name)) {
                     $matched = true;
                     break;
                 }
             }
+
+            if (!$matched) {
+                foreach ($filter->nameRegexes as $regex) {
+                    if ($isMatch($regex, $nameFile)) {
+                        $matched = true;
+                        break;
+                    }
+                }
+            }
+
             if (!$matched) {
                 return false;
             }
         }
 
-        if ([] !== $filter->nameRegexes) {
-            $matched = false;
-            foreach ($filter->nameRegexes as $regex) {
-                if ($isMatch($regex, $nameFile)) {
-                    $matched = true;
-                    break;
-                }
-            }
-            if (!$matched) {
-                return false;
-            }
-        }
-
-        foreach ($filter->notNames as $pattern) {
-            if ($isMatch('#' . $pattern . '#', $nameFile)) {
+        foreach ($filter->notNames as $name) {
+            if (\str_contains($nameFile, $name)) {
                 return false;
             }
         }
@@ -236,10 +222,6 @@ final class EntryParser
     }
 
     /**
-     * Проверяет проходят ли entry path-фильтры.
-     *
-     * Логика аналогична passesNameFilters(), только проверяется полный путь файла/директории.
-     *
      * @param string[] $customVcsPatterns
      */
     private function passesPathFilters(string $pathToFile, Filter $filter, array $customVcsPatterns): bool
@@ -252,34 +234,32 @@ final class EntryParser
             }
         }
 
-        if ([] !== $filter->paths) {
+        if ([] !== $filter->paths || [] !== $filter->pathRegexes) {
             $matched = false;
-            foreach ($filter->paths as $pattern) {
-                if ($isMatch('#' . $pattern . '#', $pathToFile)) {
+
+            foreach ($filter->paths as $path) {
+                if (\str_contains($pathToFile, $path)) {
                     $matched = true;
                     break;
                 }
             }
+
+            if (!$matched) {
+                foreach ($filter->pathRegexes as $regex) {
+                    if ($isMatch($regex, $pathToFile)) {
+                        $matched = true;
+                        break;
+                    }
+                }
+            }
+
             if (!$matched) {
                 return false;
             }
         }
 
-        if ([] !== $filter->pathRegexes) {
-            $matched = false;
-            foreach ($filter->pathRegexes as $regex) {
-                if ($isMatch($regex, $pathToFile)) {
-                    $matched = true;
-                    break;
-                }
-            }
-            if (!$matched) {
-                return false;
-            }
-        }
-
-        foreach ($filter->notPaths as $pattern) {
-            if ($isMatch('#' . $pattern . '#', $pathToFile)) {
+        foreach ($filter->notPaths as $path) {
+            if (\str_contains($pathToFile, $path)) {
                 return false;
             }
         }

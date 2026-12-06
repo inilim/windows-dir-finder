@@ -346,6 +346,196 @@ final class WinDirFinderTest extends TestCase
         );
     }
 
+    /**
+     * name() и nameRegex() образуют единую группу включения (OR).
+     * Файл попадает в результат, если совпал хотя бы один паттерн из обеих коллекций.
+     */
+    function testNameAndNameRegexCombined(): void
+    {
+        $symfonyFinder = new Finder();
+        $symfonyFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->name('file1.txt')
+            ->name('/\.log$/')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $winFinder = new WinDirFinder();
+        $winFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->name('file1.txt')
+            ->nameRegex('/\.log$/')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($symfonyFinder, $this->fixtureDir, true),
+            $this->collectRelativePaths($winFinder, $this->fixtureDir, true)
+        );
+    }
+
+    /**
+     * path() и pathRegex() образуют единую группу включения (OR).
+     * Файл попадает в результат, если совпал хотя бы один паттерн из обеих коллекций.
+     */
+    function testPathAndPathRegexCombined(): void
+    {
+        $symfonyFinder = new Finder();
+        $symfonyFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->path('dir1')
+            ->path('#dir2#')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $winFinder = new WinDirFinder();
+        $winFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->path('dir1')
+            ->pathRegex('#dir2#')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($symfonyFinder, $this->fixtureDir, true),
+            $this->collectRelativePaths($winFinder, $this->fixtureDir, true)
+        );
+    }
+
+    /**
+     * notName() и notNameRegex() образуют единую группу исключения (OR).
+     * Файл исключается, если совпал хотя бы один паттерн из обеих коллекций.
+     */
+    function testNotNameAndNotNameRegexCombined(): void
+    {
+        $symfonyFinder = new Finder();
+        $symfonyFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->notName('file1.txt')
+            ->notName('/\.log$/')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $winFinder = new WinDirFinder();
+        $winFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->notName('file1.txt')
+            ->notNameRegex('/\.log$/')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($symfonyFinder, $this->fixtureDir, true),
+            $this->collectRelativePaths($winFinder, $this->fixtureDir, true)
+        );
+    }
+
+    /**
+     * notPath() и notPathRegex() образуют единую группу исключения (OR).
+     * Файл исключается, если совпал хотя бы один паттерн из обеих коллекций.
+     */
+    function testNotPathAndNotPathRegexCombined(): void
+    {
+        $symfonyFinder = new Finder();
+        $symfonyFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->notPath('dir1')
+            ->notPath('#dir2#')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $winFinder = new WinDirFinder();
+        $winFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->notPath('dir1')
+            ->notPathRegex('#dir2#')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($symfonyFinder, $this->fixtureDir, true),
+            $this->collectRelativePaths($winFinder, $this->fixtureDir, true)
+        );
+    }
+
+    /**
+     * name() и nameRegex() как единая группа включения (OR) +
+     * notName() и notNameRegex() как единая группа исключения (OR).
+     * Между группами - AND.
+     */
+    function testNameGroupAndNotNameGroupCombined(): void
+    {
+        $symfonyFinder = new Finder();
+        $symfonyFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->name('*.txt')
+            ->name('/\.log$/')
+            ->notName('deep.txt')
+            ->notName('/old_/')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $winFinder = new WinDirFinder();
+        $winFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->name('*.txt')
+            ->nameRegex('/\.log$/')
+            ->notName('deep.txt')
+            ->notNameRegex('/old_/')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($symfonyFinder, $this->fixtureDir, true),
+            $this->collectRelativePaths($winFinder, $this->fixtureDir, true)
+        );
+    }
+
+    /**
+     * path() и pathRegex() как единая группа включения (OR) +
+     * notPath() и notPathRegex() как единая группа исключения (OR).
+     * Между группами - AND.
+     */
+    function testPathGroupAndNotPathGroupCombined(): void
+    {
+        $symfonyFinder = new Finder();
+        $symfonyFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->path('dir1')
+            ->path('#dir2#')
+            ->notPath('sub1')
+            ->notPath('#\.js#')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $winFinder = new WinDirFinder();
+        $winFinder
+            ->in($this->fixtureDir)
+            ->files()
+            ->path('dir1')
+            ->pathRegex('#dir2#')
+            ->notPath('sub1')
+            ->notPathRegex('#\.js#')
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($symfonyFinder, $this->fixtureDir, true),
+            $this->collectRelativePaths($winFinder, $this->fixtureDir, true)
+        );
+    }
+
     function testSortByName(): void
     {
         $symfonyFinder = new Finder();
