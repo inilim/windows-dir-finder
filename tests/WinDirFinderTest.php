@@ -7,6 +7,7 @@ namespace Inilim\Test;
 use Inilim\WinDirFinder\Output;
 use Inilim\WinDirFinder\WinDirFinder;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
 
 final class WinDirFinderTest extends TestCase
@@ -37,35 +38,13 @@ final class WinDirFinderTest extends TestCase
         }
     }
 
-    /**
-     * Рекурсивно удаляет директорию.
-     */
     private function removeDir(string $dir): void
     {
         if (!\is_dir($dir)) {
             return;
         }
 
-        $items = \scandir($dir);
-        if (false === $items) {
-            return;
-        }
-
-        foreach ($items as $item) {
-            if ('.' === $item || '..' === $item) {
-                continue;
-            }
-
-            $path = $dir . \DIRECTORY_SEPARATOR . $item;
-
-            if (\is_dir($path)) {
-                $this->removeDir($path);
-            } else {
-                \unlink($path);
-            }
-        }
-
-        \rmdir($dir);
+        new Filesystem()->remove($dir);
     }
 
     /**
@@ -73,9 +52,9 @@ final class WinDirFinderTest extends TestCase
      * имён, начинающихся с пробела, с пробела+точки и просто с точки.
      *
      * ВАЖНО:
-     *  - " foo"   — валидное имя, НЕ должно фильтроваться ignoreDotFiles;
-     *  - " .foo"  — пробел + точка — скрытое, должно фильтроваться;
-     *  - ".foo"   — просто точка — скрытое, должно фильтроваться.
+     *  - " foo"   - валидное имя, НЕ должно фильтроваться ignoreDotFiles;
+     *  - " .foo"  - пробел + точка - скрытое, должно фильтроваться;
+     *  - ".foo"   - просто точка - скрытое, должно фильтроваться.
      *
      * Ведущий пробел в именах нельзя сохранить в git, поэтому создаём на лету.
      */
@@ -110,6 +89,10 @@ final class WinDirFinderTest extends TestCase
         \file_put_contents($dir . '/.dot_file.txt', 'dot file');
 
         $this->spaceFixtureDir = $dir;
+
+        \register_shutdown_function(static function () use ($dir) {
+            new Filesystem()->remove($dir);
+        });
 
         return $dir;
     }
@@ -149,24 +132,12 @@ final class WinDirFinderTest extends TestCase
         return $paths;
     }
 
-    // TODO Зачем эта обертка? убрать!
-    private function newWinFinder(): WinDirFinder
-    {
-        return new WinDirFinder();
-    }
-
-    // TODO Зачем эта обертка? убрать!
-    private function newSymfonyFinder(): Finder
-    {
-        return new Finder();
-    }
-
     function testFiles(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -177,10 +148,10 @@ final class WinDirFinderTest extends TestCase
 
     function testDirectories(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -191,10 +162,10 @@ final class WinDirFinderTest extends TestCase
 
     function testDefaultIgnoreDotFilesAndVCS(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir);
 
         $this->assertSame(
@@ -205,10 +176,10 @@ final class WinDirFinderTest extends TestCase
 
     function testIgnoreDotFiles(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->ignoreVCS(false);
 
         $this->assertSame(
@@ -219,10 +190,10 @@ final class WinDirFinderTest extends TestCase
 
     function testIgnoreVCS(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->ignoreDotFiles(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->ignoreDotFiles(false);
 
         $this->assertSame(
@@ -233,10 +204,10 @@ final class WinDirFinderTest extends TestCase
 
     function testNameLiteral(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->name('file1.txt')->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->name('file1.txt')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -249,10 +220,10 @@ final class WinDirFinderTest extends TestCase
     {
         $names = ['file1.txt', 'deep.txt'];
 
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->name($names)->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->name($names)->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -263,10 +234,10 @@ final class WinDirFinderTest extends TestCase
 
     function testNameRegex(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->name('/\.txt$/')->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->nameRegex('/\.txt$/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -277,10 +248,10 @@ final class WinDirFinderTest extends TestCase
 
     function testNotNameLiteral(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->notName('file2.log')->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->notName('file2.log')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -291,10 +262,10 @@ final class WinDirFinderTest extends TestCase
 
     function testNotNameRegex(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->notName('/\.log$/')->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->notNameRegex('/\.log$/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -305,10 +276,10 @@ final class WinDirFinderTest extends TestCase
 
     function testPathLiteral(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->path('dir1')->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->path('dir1')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -321,10 +292,10 @@ final class WinDirFinderTest extends TestCase
     {
         $paths = ['dir1', 'dir2'];
 
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->path($paths)->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->path($paths)->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -335,10 +306,10 @@ final class WinDirFinderTest extends TestCase
 
     function testPathRegex(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->path('#sub1#')->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->pathRegex('#sub1#')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -349,10 +320,10 @@ final class WinDirFinderTest extends TestCase
 
     function testNotPathLiteral(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->notPath('dir2')->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->notPath('dir2')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -363,10 +334,10 @@ final class WinDirFinderTest extends TestCase
 
     function testNotPathRegex(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->fixtureDir)->notPath('#dir2#')->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->fixtureDir)->notPathRegex('#dir2#')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
@@ -377,10 +348,10 @@ final class WinDirFinderTest extends TestCase
 
     function testSortByName(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
 
         $this->assertSame(
@@ -391,10 +362,10 @@ final class WinDirFinderTest extends TestCase
 
     function testSortByNameNatural(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true);
 
         $this->assertSame(
@@ -409,10 +380,10 @@ final class WinDirFinderTest extends TestCase
             return $a->getSize() <=> $b->getSize();
         };
 
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sort($sort);
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sort($sort);
 
         $this->assertSame(
@@ -423,10 +394,10 @@ final class WinDirFinderTest extends TestCase
 
     function testSortBySize(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize();
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize();
 
         $this->assertSame(
@@ -447,10 +418,10 @@ final class WinDirFinderTest extends TestCase
             \touch($file, $baseTime + $index * 120);
         }
 
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByModifiedTime();
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByModifiedTime();
 
         $this->assertSame(
@@ -461,10 +432,10 @@ final class WinDirFinderTest extends TestCase
 
     function testReverseSorting(): void
     {
-        $symfonyFinder = $this->newSymfonyFinder();
+        $symfonyFinder = new Finder();
         $symfonyFinder->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName()->reverseSorting();
 
-        $winFinder = $this->newWinFinder();
+        $winFinder = new WinDirFinder();
         $winFinder->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName()->reverseSorting();
 
         $this->assertSame(
@@ -475,7 +446,7 @@ final class WinDirFinderTest extends TestCase
 
     function testCountAndToArray(): void
     {
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in($this->fixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $finder->toArray();
@@ -489,7 +460,7 @@ final class WinDirFinderTest extends TestCase
 
     function testYieldOutputs(): void
     {
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in([$this->fixtureDir, $this->flatFixtureDir]);
 
         $outputs = \iterator_to_array($finder->yieldOutputs(), false);
@@ -504,7 +475,7 @@ final class WinDirFinderTest extends TestCase
 
     function testInInvalidDirThrows(): void
     {
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
 
         $this->expectException(\InvalidArgumentException::class);
 
@@ -513,7 +484,7 @@ final class WinDirFinderTest extends TestCase
 
     function testInDuplicateDirThrows(): void
     {
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in($this->fixtureDir);
 
         $this->expectException(\InvalidArgumentException::class);
@@ -525,7 +496,7 @@ final class WinDirFinderTest extends TestCase
     {
         WinDirFinder::addVCSPattern('custom_vcs');
 
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in($this->vcsFixtureDir)->files();
 
         $paths = $this->collectRelativePaths($finder, $this->vcsFixtureDir, true);
@@ -550,7 +521,7 @@ final class WinDirFinderTest extends TestCase
     {
         $dir = $this->createSpaceFixtures();
 
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in($dir)->files()->ignoreVCS(false)->ignoreDotFiles(true);
 
         $paths = $this->collectRelativePaths($finder, $dir, true);
@@ -575,7 +546,7 @@ final class WinDirFinderTest extends TestCase
     {
         $dir = $this->createSpaceFixtures();
 
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in($dir)->files()->ignoreVCS(false)->ignoreDotFiles(false);
 
         $paths = $this->collectRelativePaths($finder, $dir, true);
@@ -596,7 +567,7 @@ final class WinDirFinderTest extends TestCase
     {
         $dir = $this->createSpaceFixtures();
 
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in($dir)->directories()->ignoreVCS(false)->ignoreDotFiles(true);
 
         $paths = $this->collectRelativePaths($finder, $dir, true);
@@ -615,7 +586,7 @@ final class WinDirFinderTest extends TestCase
     {
         $dir = $this->createSpaceFixtures();
 
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in($dir)->directories()->ignoreVCS(false)->ignoreDotFiles(false);
 
         $paths = $this->collectRelativePaths($finder, $dir, true);
@@ -630,7 +601,7 @@ final class WinDirFinderTest extends TestCase
     {
         $dir = $this->createSpaceFixtures();
 
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in($dir)->ignoreVCS(false)->ignoreDotFiles(true);
 
         $paths = $this->collectRelativePaths($finder, $dir, true);
@@ -657,7 +628,7 @@ final class WinDirFinderTest extends TestCase
     {
         $dir = $this->createSpaceFixtures();
 
-        $finder = $this->newWinFinder();
+        $finder = new WinDirFinder();
         $finder->in($dir)->ignoreVCS(false)->ignoreDotFiles(false);
 
         $paths = $this->collectRelativePaths($finder, $dir, true);
