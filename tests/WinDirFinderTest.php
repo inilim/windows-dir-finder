@@ -16,6 +16,8 @@ final class WinDirFinderTest extends TestCase
     private string $flatFixtureDir;
     private string $sizeFixtureDir;
     private string $vcsFixtureDir;
+    private string $comboFixtureDir;
+    private string $deepFixtureDir;
     private ?string $spaceFixtureDir = null;
 
     protected function setUp(): void
@@ -24,10 +26,12 @@ final class WinDirFinderTest extends TestCase
             $this->markTestSkipped('WinDirFinder requires Windows.');
         }
 
-        $this->fixtureDir     = __DIR__ . '/fixtures';
-        $this->flatFixtureDir = __DIR__ . '/flat_fixtures';
-        $this->sizeFixtureDir = __DIR__ . '/size_fixtures';
-        $this->vcsFixtureDir  = __DIR__ . '/vcs_fixtures';
+        $this->fixtureDir      = __DIR__ . '/fixtures';
+        $this->flatFixtureDir  = __DIR__ . '/flat_fixtures';
+        $this->sizeFixtureDir  = __DIR__ . '/size_fixtures';
+        $this->vcsFixtureDir   = __DIR__ . '/vcs_fixtures';
+        $this->comboFixtureDir = __DIR__ . '/combo_fixtures';
+        $this->deepFixtureDir  = __DIR__ . '/deep_fixtures';
     }
 
     protected function tearDown(): void
@@ -131,6 +135,10 @@ final class WinDirFinderTest extends TestCase
 
         return $paths;
     }
+
+    // ---------------------------------------------------------------------
+    // EXISTING TESTS
+    // ---------------------------------------------------------------------
 
     function testFiles(): void
     {
@@ -838,5 +846,957 @@ final class WinDirFinderTest extends TestCase
         $this->assertContains('.dot_dir', $paths);
         $this->assertContains('.dot_file.txt', $paths);
         $this->assertContains('.dot_dir/inner.txt', $paths);
+    }
+
+    // ---------------------------------------------------------------------
+    // COMBO FIXTURES TESTS
+    // ---------------------------------------------------------------------
+
+    function testComboFilesOnly(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboDirsOnly(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboDefaultIgnore(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboNamePhp(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name('.php')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->name('.php')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboNameJson(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name('.json')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->name('.json')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboNameMd(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name('.md')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->name('.md')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboNameRegexTest(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name('/Test/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->nameRegex('/Test/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboNotNamePhp(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->notName('.php')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->notName('.php')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboNotNameRegexTest(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->notName('/Test/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->notNameRegex('/Test/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboPathSrc(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboPathConfig(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->path('config')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->path('config')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboPathDocs(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->path('docs')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->path('docs')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboPathRegexTest(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->path('#Tests#')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->pathRegex('#Tests#')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboNotPathVendor(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->notPath('vendor')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->notPath('vendor')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboNotPathRegexDocs(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->notPath('#docs#')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->notPathRegex('#docs#')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * name + path = AND между группами.
+     * Файл должен соответствовать обоим условиям.
+     */
+    function testComboNamePhpAndPathSrc(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name('.php')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->name('.php')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * name + notPath = AND.
+     * Файл должен соответствовать name и НЕ соответствовать notPath.
+     */
+    function testComboNamePhpAndNotPathVendor(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name('.php')->notPath('vendor')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->name('.php')->notPath('vendor')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * notName + path = AND.
+     * Файл должен соответствовать path и НЕ соответствовать notName.
+     */
+    function testComboNotNamePhpAndPathSrc(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->notName('View')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->notName('View')->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * Все 4 name-фильтра: name, nameRegex, notName, notNameRegex.
+     * name + nameRegex = OR (включение), notName + notNameRegex = OR (исключение).
+     * Между группами - AND.
+     */
+    function testComboAllNameFilters(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()
+            ->name('.php')
+            ->name('/Test/')
+            ->notName('View')
+            ->notName('/Controller/')
+            ->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()
+            ->name('.php')
+            ->nameRegex('/Test/')
+            ->notName('View')
+            ->notNameRegex('/Controller/')
+            ->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * Все 4 path-фильтра: path, pathRegex, notPath, notPathRegex.
+     * path + pathRegex = OR (включение), notPath + notPathRegex = OR (исключение).
+     * Между группами - AND.
+     */
+    function testComboAllPathFilters(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()
+            ->path('src')
+            ->path('#config#')
+            ->notPath('vendor')
+            ->notPath('#docs#')
+            ->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()
+            ->path('src')
+            ->pathRegex('#config#')
+            ->notPath('vendor')
+            ->notPathRegex('#docs#')
+            ->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * Все 8 фильтров вместе: name + nameRegex + notName + notNameRegex +
+     * path + pathRegex + notPath + notPathRegex.
+     */
+    function testComboAllFilters(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()
+            ->name('.php')
+            ->name('.json')
+            ->notName('bootstrap')
+            ->notName('/\.env/')
+            ->path('src')
+            ->path('#config#')
+            ->notPath('vendor')
+            ->notPath('#Tests#')
+            ->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()
+            ->name('.php')
+            ->name('.json')
+            ->notName('bootstrap')
+            ->notNameRegex('/\.env/')
+            ->path('src')
+            ->pathRegex('#config#')
+            ->notPath('vendor')
+            ->notPathRegex('#Tests#')
+            ->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboSortByName(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, false)
+        );
+    }
+
+    function testComboSortByNameNatural(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, false)
+        );
+    }
+
+    function testComboSortBySize(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, false)
+        );
+    }
+
+    function testComboReverseSortByName(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName()->reverseSorting();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName()->reverseSorting();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, false)
+        );
+    }
+
+    /**
+     * ignoreDotFiles(true) + name filters.
+     * Скрытые файлы исключаются ДО применения name-фильтров.
+     */
+    function testComboIgnoreDotFilesWithFilters(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name('.php')->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->name('.php')->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    function testComboCountFilesOnly(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            \count($wf->toArray()),
+            $wf->count()
+        );
+    }
+
+    function testComboCountDirsOnly(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            \count($wf->toArray()),
+            $wf->count()
+        );
+    }
+
+    function testComboCountAll(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            \count($wf->toArray()),
+            $wf->count()
+        );
+    }
+
+    function testComboToArrayFilesOnly(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+
+        $this->assertNotEmpty($array);
+        $this->assertCount($wf->count(), $array);
+
+        foreach ($array as $item) {
+            $this->assertInstanceOf(\SplFileInfo::class, $item);
+        }
+    }
+
+    /**
+     * Паттерн, который не совпадает ни с одним файлом, должен дать пустой результат.
+     */
+    function testComboEmptyResult(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name('nonexistent_xyz_123')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->name('nonexistent_xyz_123')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame([], $this->collectRelativePaths($sf, $this->comboFixtureDir, true));
+        $this->assertSame([], $this->collectRelativePaths($wf, $this->comboFixtureDir, true));
+        $this->assertSame(0, $wf->count());
+    }
+
+    // ---------------------------------------------------------------------
+    // DEEP FIXTURES TESTS
+    // ---------------------------------------------------------------------
+
+    function testDeepNestedFiles(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->deepFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->deepFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->deepFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->deepFixtureDir, true)
+        );
+    }
+
+    function testDeepNestedDirs(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->deepFixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->deepFixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->deepFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->deepFixtureDir, true)
+        );
+    }
+
+    function testDeepPathFilter(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->deepFixtureDir)->files()->path('level3')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->deepFixtureDir)->files()->path('level3')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->deepFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->deepFixtureDir, true)
+        );
+    }
+
+    function testDeepNotPathFilter(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->deepFixtureDir)->files()->notPath('level2')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->deepFixtureDir)->files()->notPath('level2')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->deepFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->deepFixtureDir, true)
+        );
+    }
+
+    function testDeepSortByName(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->deepFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->deepFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->deepFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->deepFixtureDir, false)
+        );
+    }
+
+    // ---------------------------------------------------------------------
+    // EXTENDED FLAT/SIZE TESTS
+    // ---------------------------------------------------------------------
+
+    function testSortByNameNaturalExtended(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->flatFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->flatFixtureDir, false)
+        );
+    }
+
+    function testSortByNameExtended(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->flatFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->flatFixtureDir, false)
+        );
+    }
+
+    function testReverseSortByNameNaturalExtended(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true)->reverseSorting();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true)->reverseSorting();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->flatFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->flatFixtureDir, false)
+        );
+    }
+
+    function testSortBySizeExtended(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->sizeFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->sizeFixtureDir, false)
+        );
+    }
+
+    function testReverseSortBySizeExtended(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize()->reverseSorting();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize()->reverseSorting();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->sizeFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->sizeFixtureDir, false)
+        );
+    }
+
+    // ---------------------------------------------------------------------
+    // MULTI IN() TESTS
+    // ---------------------------------------------------------------------
+
+    function testMultipleInWithFilters(): void
+    {
+        $dirs = [$this->fixtureDir, $this->comboFixtureDir];
+
+        $sf = new Finder();
+        $sf->in($dirs)->files()->name('.txt')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($dirs)->files()->name('.txt')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectMultiRelativePaths($sf, $dirs, true),
+            $this->collectMultiRelativePaths($wf, $dirs, true)
+        );
+    }
+
+    function testMultipleInWithSort(): void
+    {
+        $dirs = [$this->flatFixtureDir, $this->sizeFixtureDir];
+
+        $sf = new Finder();
+        $sf->in($dirs)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
+
+        $wf = new WinDirFinder();
+        $wf->in($dirs)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
+
+        $this->assertSame(
+            $this->collectMultiRelativePaths($sf, $dirs, false),
+            $this->collectMultiRelativePaths($wf, $dirs, false)
+        );
+    }
+
+    function testMultipleInCountAndToArray(): void
+    {
+        $dirs = [$this->fixtureDir, $this->comboFixtureDir];
+
+        $wf = new WinDirFinder();
+        $wf->in($dirs)->files()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+
+        $this->assertCount($wf->count(), $array);
+    }
+
+    // ---------------------------------------------------------------------
+    // MULTIPLE PATTERNS TESTS
+    // ---------------------------------------------------------------------
+
+    /**
+     * Множественные name() паттерны образуют OR-группу.
+     */
+    function testComboNameMultiplePatterns(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name(['.php', '.json'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->name(['.php', '.json'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * Множественные notName() паттерны образуют OR-группу исключения.
+     */
+    function testComboNotNameMultiplePatterns(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->notName(['.php', '.json'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->notName(['.php', '.json'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * Множественные path() паттерны образуют OR-группу.
+     */
+    function testComboPathMultiplePatterns(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->path(['src', 'config'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->path(['src', 'config'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * Множественные notPath() паттерны образуют OR-группу исключения.
+     */
+    function testComboNotPathMultiplePatterns(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->notPath(['vendor', 'docs'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->notPath(['vendor', 'docs'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * Множественные nameRegex() паттерны образуют OR-группу.
+     */
+    function testComboNameRegexMultiplePatterns(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->name(['/\.php$/', '/\.json$/'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->nameRegex(['/\.php$/', '/\.json$/'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * Множественные notNameRegex() паттерны образуют OR-группу исключения.
+     */
+    function testComboNotNameRegexMultiplePatterns(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)->files()->notName(['/\.php$/', '/\.json$/'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)->files()->notNameRegex(['/\.php$/', '/\.json$/'])->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    // ---------------------------------------------------------------------
+    // EDGE CASES
+    // ---------------------------------------------------------------------
+
+    /**
+     * Имена со спецсимволами: дефис, подчёркивание, точки.
+     */
+    function testNameWithSpecialChars(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->fixtureDir)->files()->name('file.with.dots')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->files()->name('file.with.dots')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->fixtureDir, true),
+            $this->collectRelativePaths($wf, $this->fixtureDir, true)
+        );
+
+        // дефис
+        $sf2 = new Finder();
+        $sf2->in($this->fixtureDir)->files()->name('file_with-dash')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf2 = new WinDirFinder();
+        $wf2->in($this->fixtureDir)->files()->name('file_with-dash')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf2, $this->fixtureDir, true),
+            $this->collectRelativePaths($wf2, $this->fixtureDir, true)
+        );
+    }
+
+    function testReverseSortBySize(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize()->reverseSorting();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize()->reverseSorting();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->sizeFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->sizeFixtureDir, false)
+        );
+    }
+
+    function testReverseSortCustom(): void
+    {
+        $sort = static function (\SplFileInfo $a, \SplFileInfo $b): int {
+            return \strcasecmp($a->getFilename(), $b->getFilename());
+        };
+
+        $sf = new Finder();
+        $sf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sort($sort)->reverseSorting();
+
+        $wf = new WinDirFinder();
+        $wf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sort($sort)->reverseSorting();
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->flatFixtureDir, false),
+            $this->collectRelativePaths($wf, $this->flatFixtureDir, false)
+        );
+    }
+
+    function testYieldOutputsSingleDir(): void
+    {
+        $finder = new WinDirFinder();
+        $finder->in($this->comboFixtureDir);
+
+        $outputs = \iterator_to_array($finder->yieldOutputs(), false);
+
+        $this->assertCount(1, $outputs);
+        $this->assertInstanceOf(Output::class, $outputs[0]);
+        $this->assertNotSame('', $outputs[0]->value);
+    }
+
+    /**
+     * FILES_AND_DIRS режим со всеми фильтрами.
+     */
+    function testFilesAndDirsAllFiltersOnCombo(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->comboFixtureDir)
+            ->name('.php')
+            ->name('.json')
+            ->notName('bootstrap')
+            ->path('src')
+            ->path('#config#')
+            ->notPath('vendor')
+            ->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->comboFixtureDir)
+            ->name('.php')
+            ->name('.json')
+            ->notName('bootstrap')
+            ->path('src')
+            ->pathRegex('#config#')
+            ->notPath('vendor')
+            ->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
+            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
+        );
+    }
+
+    /**
+     * @param iterable<\SplFileInfo> $finder
+     * @param string[] $baseDirs
+     * @return string[]
+     */
+    private function collectMultiRelativePaths(iterable $finder, array $baseDirs, bool $sort): array
+    {
+        $paths = [];
+        $normalizedBases = [];
+
+        foreach ($baseDirs as $baseDir) {
+            $realBase = \realpath($baseDir);
+            if (false === $realBase) {
+                $realBase = $baseDir;
+            }
+            $normalizedBases[] = \str_replace('\\', '/', \strtolower($realBase));
+        }
+
+        foreach ($finder as $file) {
+            $realPath = $file->getRealPath();
+            if (false === $realPath) {
+                $realPath = $file->getPathname();
+            }
+            $path = \str_replace('\\', '/', \strtolower($realPath));
+
+            $rel = $file->getFilename();
+            foreach ($normalizedBases as $base) {
+                if (\str_starts_with($path, $base . '/')) {
+                    $rel = \substr($path, \strlen($base) + 1);
+                    break;
+                }
+            }
+            $paths[] = $rel;
+        }
+
+        if ($sort) {
+            \sort($paths);
+        }
+
+        return $paths;
     }
 }
