@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
+use Inilim\Tool\Closure\Str as ClosureStr;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Str;
 use Inilim\WinDirFinder\Filter;
@@ -33,11 +34,11 @@ final class EntryParser
 
         $regexesOutput = [];
         if ([] !== $defaultVcsPatterns) {
-            $quotedVcs = \array_map(
-                static fn(string $pattern): string => \preg_quote($pattern, Filter::DELIMITER),
-                $defaultVcsPatterns
-            );
-            $vcsAlt = \implode('|', $quotedVcs);
+            $vcsAlt = [];
+            foreach ($defaultVcsPatterns as $pattern) {
+                $vcsAlt[] = \preg_quote($pattern, Filter::DELIMITER);
+            }
+            $vcsAlt = \implode('|', $vcsAlt);
 
             $regexesOutput[] = [
                 \sprintf('#<dir><ptd>[^<]*?/(?:\h*(?:%s))(?:/|</ptd>).*?</dir>#si', $vcsAlt),
@@ -47,13 +48,16 @@ final class EntryParser
                 \sprintf('#<e>(?:(?!</e>).)*?<n>\h*(?:%s)\h*</n>(?:(?!</e>).)*?</e>#si', $vcsAlt),
                 ''
             ];
+            unset($vcsAlt);
         }
+
         if ([] !== $filter->notNames) {
             $regexesOutput[] = [
                 \sprintf('#<e>.*?<n>.*?(%s).*?</n></e>#m', \implode('|', $filter->notNames)),
                 ''
             ];
         }
+
         if ([] !== $filter->notPaths) {
             // notPath тут частичный, поэтому он будет еще раз проверятся в entry
             $regexesOutput[] = [
@@ -61,9 +65,10 @@ final class EntryParser
                 ''
             ];
         }
+
         if ($ignoreDotFiles) {
             $qSearchDir = \preg_quote($searchDir, Filter::DELIMITER);
-            // если папка начинается с точки (пробел перед точкой — тоже скрытый)
+            // если папка начинается с точки (пробел перед точкой - тоже скрытый)
 
             // ".git" and " .git"
             $regexesOutput[] = [
@@ -79,12 +84,12 @@ final class EntryParser
             unset($qSearchDir);
 
             // файлы которые начинаются с точки с учетом пробела спереди.
-            // ВАЖНО: пробел сам по себе — валидный символ имени, не фильтруем.
+            // ВАЖНО: пробел сам по себе - валидный символ имени, не фильтруем.
             $regexesOutput[] = [
                 \sprintf('#<e>.*?<n>\h*%s.*?</n></e>#m', \preg_quote('.', Filter::DELIMITER)),
                 ''
             ];
-        }
+        } // $ignoreDotFiles
 
         if ([] !== $regexesOutput) {
             $output_value = &$output->value;
@@ -125,9 +130,8 @@ final class EntryParser
             // <fc>8<fc/><fts>251857</fts>
 
             // Извлекаем путь директории из <ptd>
-            \preg_match('/<ptd>(.*?)<\/ptd>/', $tagDir, $m);
-            $pathToDir = $m[1];
-            unset($m);
+            \preg_match('/<ptd>(.*?)<\/ptd>/', $tagDir, $pathToDir);
+            $pathToDir = $pathToDir[1];
 
             foreach ($prepare->tagEntryIterator($tagDir, $lazyClear) as $tagEntry) {
                 [$tagEntry] = $lazyClear ? [$tagEntry] : $tagEntry;
@@ -178,18 +182,17 @@ final class EntryParser
      * Проверяет проходят ли entry name-фильтры.
      *
      * Логика:
-     *   - names       — должен совпасть хотябы один (OR). Пустой массив — фильтр не задан.
-     *   - nameRegexes — должен совпасть хотябы один (OR). Пустой массив — фильтр не задан.
-     *   - notNames    — не должен совпасть ни один (AND).
-     *   - notNameRegexes — не должен совпасть ни один (AND).
+     *   - names       - должен совпасть хотябы один (OR). Пустой массив - фильтр не задан.
+     *   - nameRegexes - должен совпасть хотябы один (OR). Пустой массив - фильтр не задан.
+     *   - notNames    - не должен совпасть ни один (AND).
+     *   - notNameRegexes - не должен совпасть ни один (AND).
      *
-     * Между группами (names, nameRegexes, notNames, notNameRegexes) — AND.
+     * Между группами (names, nameRegexes, notNames, notNameRegexes) - AND.
      */
     private function passesNameFilters(string $nameFile, Filter $filter): bool
     {
-        // Str::isMatch
-        $isMatch = Str::__asClosure('isMatch');
-        /** @var \Closure(string,string):bool $isMatch */
+        $isMatch = ClosureStr::isMatch();
+        // $matched = null;
 
         if ([] !== $filter->names) {
             $matched = false;
@@ -241,9 +244,7 @@ final class EntryParser
      */
     private function passesPathFilters(string $pathToFile, Filter $filter, array $customVcsPatterns): bool
     {
-        // Str::isMatch
-        $isMatch = Str::__asClosure('isMatch');
-        /** @var \Closure(string,string):bool $isMatch */
+        $isMatch = ClosureStr::isMatch();
 
         foreach ($customVcsPatterns as $pattern) {
             if ($isMatch('#' . \preg_quote($pattern, Filter::DELIMITER) . '#', $pathToFile)) {

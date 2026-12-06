@@ -6,6 +6,7 @@ namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\Arr;
 use Inilim\Tool\Assert;
+use Inilim\Tool\Closure\Path as ClosurePath;
 use Inilim\Tool\FS;
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
@@ -185,8 +186,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function path(string|array $paths): self
     {
+        $normalizePath = ClosurePath::normalize();
         foreach ((array)$paths as $path) {
-            $this->filter->paths[] = \preg_quote($path, Filter::DELIMITER);
+            $this->filter->paths[] = \preg_quote($normalizePath($path), Filter::DELIMITER);
         }
         return $this;
     }
@@ -208,8 +210,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notPath(string|array $paths): self
     {
+        $normalizePath = ClosurePath::normalize();
         foreach ((array)$paths as $path) {
-            $this->filter->notPaths[] = \preg_quote($path, Filter::DELIMITER);
+            $this->filter->notPaths[] = \preg_quote($normalizePath($path), Filter::DELIMITER);
         }
         return $this;
     }

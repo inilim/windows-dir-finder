@@ -26,6 +26,7 @@ class PrepareOutput
 
     /**
      * Если $lazyClear === true, удаляет элемент <dir> сразу.
+     * 
      * @return \Generator<int,($lazyClear is true ? string : array{0:string,1:\Closure})>
      */
     function tagDirIterator(Output $output, bool $lazyClear = false): \Generator
@@ -53,7 +54,7 @@ class PrepareOutput
             $len    = \strlen($fullText);
 
             if ($lazyClear) {
-                // Удаляем сразу, как раньше. Колбэк — noop, тег уже удалён.
+                // Удаляем сразу, как раньше. Колбэк - noop, тег уже удалён.
                 $value  = \substr_replace($value, '', $fullOffset, $len);
                 $offset = $fullOffset;
 
@@ -90,11 +91,11 @@ class PrepareOutput
             yield [$tagDir, $remove];
             $remove = null;
 
-            // После resume: колбэк гасим, чтобы случайный вызов «позже»
+            // После resume: колбэк гасим, чтобы случайный вызов "позже"
             // не испортил текущее состояние.
             $active = false;
 
-            // Если тег был удалён — следующий поиск начинаем с его позиции:
+            // Если тег был удалён - следующий поиск начинаем с его позиции:
             // там теперь то, что шло сразу после него.
             if ($deleted) {
                 $offset = $fullOffset;
