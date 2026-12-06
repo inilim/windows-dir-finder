@@ -15,10 +15,10 @@
 
 This gives you:
 
-- **Speed** — one system call instead of thousands of `stat` calls.
-- **Laziness** — entries are read from the buffer as you iterate; memory stays flat on large trees.
-- **Flexible filtering** — filters are applied both at the whole-output level (`preg_replace`) and per entry.
-- **Familiar API** — the interface is close to `Symfony\Component\Finder\Finder`.
+- **Speed** - one system call instead of thousands of `stat` calls.
+- **Laziness** - entries are read from the buffer as you iterate; memory stays flat on large trees.
+- **Flexible filtering** - filters are applied both at the whole-output level (`preg_replace`) and per entry.
+- **Familiar API** - the interface is close to `Symfony\Component\Finder\Finder`.
 
 > ⚠️ The library works **on Windows only** and relies on the output of the `dir` command (available in all modern versions of Windows).
 
@@ -163,8 +163,8 @@ $files = $finder->toArray();       // SplFileInfo[]
 foreach ($finder->yieldOutputs() as $output) {
     /** @var \Inilim\WinDirFinder\Output $output */
     echo $output->path_to_dir . PHP_EOL;
-    // $output->value — raw dir response text
-    // $output->mode  — current mode
+    // $output->value - raw dir response text
+    // $output->mode  - current mode
 }
 ```
 
@@ -179,7 +179,7 @@ Every entry is an extension of the native `\SplFileInfo`
 |----------|------|-------------|
 | `output_pathname` | `string` | Full path to the file/directory |
 | `output_filename` | `string` | Name without path |
-| `output_is_dir` | `bool` | `true` — directory, `false` — file |
+| `output_is_dir` | `bool` | `true` - directory, `false` - file |
 | `output_size` | `?int` | Size in bytes for files, `null` for directories |
 | `output_modified_at` | `\DateTimeImmutable` | Last modification time |
 | `search_dir` | `string` | Root directory where the entry was found |
@@ -232,7 +232,7 @@ foreach ($finder as $item) {
 | `toArray(): SplFileInfo[]` | Array of entries |
 | `yieldOutputs(): \Generator` | Stream of raw `Output` (one per root directory) |
 
-All filters combine via **AND**; within one group (`names`, `nameRegex`, etc.) — **OR**.
+All filters combine via **AND**; within one group (`names`, `nameRegex`, etc.) - **OR**.
 
 ---
 
@@ -254,7 +254,7 @@ All filters combine via **AND**; within one group (`names`, `nameRegex`, etc.) �
 
 ## `PrepareMode` Constants
 
-`Inilim\WinDirFinder\PrepareMode` — internal phases of parsing the `dir` output.
+`Inilim\WinDirFinder\PrepareMode` - internal phases of parsing the `dir` output.
 
 | Constant | Meaning |
 |----------|---------|
@@ -270,7 +270,7 @@ All filters combine via **AND**; within one group (`names`, `nameRegex`, etc.) �
 - **Windows only.** On other OSes `yieldOutputs()` throws `InvalidArgumentException`.
 - Requires the `dir` command to be available in `PATH`.
 - Requires the process to run under an account with read access to the target directories.
-- File/directory names with leading spaces are **preserved as-is** — the library does not trim them.
+- File/directory names with leading spaces are **preserved as-is** - the library does not trim them.
 
 ---
 
