@@ -149,6 +149,25 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
+     * Match by name using glob pattern.
+     *
+     * Supported wildcards:
+     * - `*` matches any sequence of characters
+     * - `?` matches any single character
+     * - `[abc]` matches any character in the set
+     * - `[!abc]` matches any character NOT in the set
+     *
+     * @param string|string[] $globs
+     */
+    function nameGlob(string|array $globs): self
+    {
+        foreach ((array) $globs as $glob) {
+            $this->filter->nameGlobs[] = $glob;
+        }
+        return $this;
+    }
+
+    /**
      * @param string|string[] $names
      */
     function notName(string|array $names): self
@@ -167,6 +186,19 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         foreach ((array)$regexes as $regex) {
             Assert::patternRegex($regex);
             $this->filter->notNameRegexes[] = $regex;
+        }
+        return $this;
+    }
+
+    /**
+     * Exclude by name using glob pattern.
+     *
+     * @param string|string[] $globs
+     */
+    function notNameGlob(string|array $globs): self
+    {
+        foreach ((array) $globs as $glob) {
+            $this->filter->notNameGlobs[] = $glob;
         }
         return $this;
     }
@@ -195,6 +227,19 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
+     * Match by path using glob pattern.
+     *
+     * @param string|string[] $globs
+     */
+    function pathGlob(string|array $globs): self
+    {
+        foreach ((array) $globs as $glob) {
+            $this->filter->pathGlobs[] = $glob;
+        }
+        return $this;
+    }
+
+    /**
      * @param string|string[] $paths
      */
     function notPath(string|array $paths): self
@@ -213,6 +258,19 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         foreach ((array)$regexes as $regex) {
             Assert::patternRegex($regex);
             $this->filter->notPathRegexes[] = $regex;
+        }
+        return $this;
+    }
+
+    /**
+     * Exclude by path using glob pattern.
+     *
+     * @param string|string[] $globs
+     */
+    function notPathGlob(string|array $globs): self
+    {
+        foreach ((array) $globs as $glob) {
+            $this->filter->notPathGlobs[] = $glob;
         }
         return $this;
     }

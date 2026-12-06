@@ -92,35 +92,67 @@ Duplicate paths are rejected with `InvalidArgumentException`.
 
 ### Filtering by name
 
-`name()` (substring) and `nameRegex()` (regex) form a **single inclusion group** — a file is included if it matches **at least one** pattern from either method (OR logic, same as Symfony Finder):
+`name()` (substring), `nameRegex()` (regex), and `nameGlob()` (glob) form a **single inclusion group** — a file is included if it matches **at least one** pattern from any method (OR logic, same as Symfony Finder):
 
 ```php
 $finder
-    ->name('.php')           // substring inclusion
-    ->nameRegex('/^src.*/')  // regex inclusion (OR with name)
-    ->notName('Test.php')    // substring exclusion
-    ->notNameRegex('/^\./'); // regex exclusion (OR with notName)
+    ->name('.php')              // substring inclusion
+    ->nameRegex('/^src.*/')     // regex inclusion (OR with name)
+    ->nameGlob('Test*')         // glob inclusion (OR with name and nameRegex)
+    ->notName('Helper.php')     // substring exclusion
+    ->notNameRegex('/^\./')     // regex exclusion (OR with notName)
+    ->notNameGlob('*.bak');     // glob exclusion (OR with notName and notNameRegex)
 ```
 
 > ⚠️ **Difference from Symfony Finder:**
 > In Symfony Finder, `name()` accepts both glob patterns (e.g., `*.php`) and regular expressions.
-> In `WinDirFinder`, `name()` performs a **strict substring** match, and regex matching is explicitly separated into `nameRegex()`.
+> In `WinDirFinder`, `name()` performs a **strict substring** match, regex matching is explicitly separated into `nameRegex()`, and glob matching into `nameGlob()`.
 > This design avoids ambiguity and glob-to-regex conversion overhead.
-> For example, to find all PHP files, use `->name('.php')` (substring) instead of `->name('*.php')` (glob).
+> For example, to find all PHP files, use `->name('.php')` (substring), `->nameGlob('*.php')` (glob), or `->nameRegex('/\.php$/')` (regex).
 
-`notName()` and `notNameRegex()` form a **single exclusion group** — a file is excluded if it matches **any** pattern from either method.
+`notName()`, `notNameRegex()`, and `notNameGlob()` form a **single exclusion group** — a file is excluded if it matches **any** pattern from any method.
 
 ### Filtering by path
 
-`path()` and `pathRegex()` form a **single inclusion group** (OR). `notPath()` and `notPathRegex()` form a **single exclusion group** (OR):
+`path()`, `pathRegex()`, and `pathGlob()` form a **single inclusion group** (OR). `notPath()`, `notPathRegex()`, and `notPathGlob()` form a **single exclusion group** (OR):
 
 ```php
 $finder
-    ->path('/src/')             // path inclusion (substring)
-    ->pathRegex('/\/tests?\//') // path inclusion (regex, OR with path)
-    ->notPath('/vendor/')       // path exclusion (substring)
-    ->notPathRegex('/\/cache\//'); // path exclusion (regex, OR with notPath)
+    ->path('/src/')                 // path inclusion (substring)
+    ->pathRegex('/\/tests?\//')     // path inclusion (regex, OR with path)
+    ->pathGlob('*/src/*')           // path inclusion (glob, OR with path and pathRegex)
+    ->notPath('/vendor/')           // path exclusion (substring)
+    ->notPathRegex('/\/cache\//')   // path exclusion (regex, OR with notPath)
+    ->notPathGlob('*/cache/*');     // path exclusion (glob, OR with notPath and notPathRegex)
 ```
+
+### Filtering by glob pattern
+
+`nameGlob()`, `notNameGlob()`, `pathGlob()`, and `notPathGlob()` provide glob-based matching, which is often more intuitive than regex for simple wildcard patterns:
+
+```php
+$finder
+    ->nameGlob('*.php')           // files ending with .php
+    ->nameGlob('Test?*.php')      // files starting with "Test" followed by at least one char
+    ->notNameGlob('*.bak')        // exclude backup files
+    ->pathGlob('*/src/*')         // match paths containing /src/
+    ->notPathGlob('*/cache/*');   // exclude paths containing /cache/
+```
+
+Glob patterns support:
+- `*` — matches any sequence of characters (including empty)
+- `?` — matches any single character
+- `[abc]` — matches any character in the set
+- `[!abc]` — matches any character **not** in the set
+
+> 💡 `nameGlob()` belongs to the **name inclusion** group (OR with `name()` and `nameRegex()`).
+> `notNameGlob()` belongs to the **name exclusion** group (OR with `notName()` and `notNameRegex()`).
+> Same applies to path glob methods.
+
+> 💡 **Is glob needed for path filtering?**
+> Glob is useful for simple path patterns like `*/vendor/*` or `*/tests/*` that are more readable than the equivalent regex.
+> For complex path patterns (lookaheads, alternations, etc.), `pathRegex()` is more powerful.
+> Both approaches coexist and can be combined freely.
 
 ### Ignoring VCS and hidden files
 
@@ -227,12 +259,16 @@ foreach ($finder as $item) {
 | `ignoreVCS(bool $ignore): self` | Toggles ignoring VCS directories |
 | `name(string\|array $names): self` | Match by name (substring) |
 | `nameRegex(string\|array $regexes): self` | Match by name regex |
+| `nameGlob(string\|array $globs): self` | Match by name (glob) |
 | `notName(string\|array $names): self` | Exclude by name (substring) |
 | `notNameRegex(string\|array $regexes): self` | Exclude by name regex |
+| `notNameGlob(string\|array $globs): self` | Exclude by name (glob) |
 | `path(string\|array $paths): self` | Match by path (substring) |
 | `pathRegex(string\|array $regexes): self` | Match by path regex |
+| `pathGlob(string\|array $globs): self` | Match by path (glob) |
 | `notPath(string\|array $paths): self` | Exclude by path (substring) |
 | `notPathRegex(string\|array $regexes): self` | Exclude by path regex |
+| `notPathGlob(string\|array $globs): self` | Exclude by path (glob) |
 | `sort(\Closure(SplFileInfo,SplFileInfo):int $callback): self` | Custom sort |
 | `sortByName(bool $useNaturalSort = false): self` | Sort by name |
 | `sortBySize(): self` | Sort by size |
@@ -249,10 +285,10 @@ Filter groups combine via **AND**:
 
 | Group | Methods | Internal Logic |
 |-------|---------|----------------|
-| Name inclusion | `name()`, `nameRegex()` | **OR** — at least one must match |
-| Name exclusion | `notName()`, `notNameRegex()` | **OR** — any match excludes the entry |
-| Path inclusion | `path()`, `pathRegex()` | **OR** — at least one must match |
-| Path exclusion | `notPath()`, `notPathRegex()` | **OR** — any match excludes the entry |
+| Name inclusion | `name()`, `nameRegex()`, `nameGlob()` | **OR** — at least one must match |
+| Name exclusion | `notName()`, `notNameRegex()`, `notNameGlob()` | **OR** — any match excludes the entry |
+| Path inclusion | `path()`, `pathRegex()`, `pathGlob()` | **OR** — at least one must match |
+| Path exclusion | `notPath()`, `notPathRegex()`, `notPathGlob()` | **OR** — any match excludes the entry |
 | VCS ignore | `ignoreVCS(true)` | AND with above |
 | Dot files ignore | `ignoreDotFiles(true)` | AND with above |
 

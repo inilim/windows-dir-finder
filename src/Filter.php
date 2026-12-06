@@ -31,11 +31,19 @@ class Filter
     /**
      * @var string[]
      */
+    public array $notNameGlobs = [];
+    /**
+     * @var string[]
+     */
     public array $names = [];
     /**
      * @var string[]
      */
     public array $nameRegexes = [];
+    /**
+     * @var string[]
+     */
+    public array $nameGlobs = [];
     /**
      * @var string[]
      */
@@ -47,9 +55,17 @@ class Filter
     /**
      * @var string[]
      */
+    public array $pathGlobs = [];
+    /**
+     * @var string[]
+     */
     public array $notPaths = [];
     /**
      * @var string[]
      */
     public array $notPathRegexes = [];
+    /**
+     * @var string[]
+     */
+    public array $notPathGlobs = [];
 }

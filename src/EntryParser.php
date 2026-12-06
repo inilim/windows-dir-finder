@@ -149,14 +149,14 @@ final class EntryParser
                 // trim запрещен из-за пробелов в имени
                 $nameFile = $isDir ? $em[2] : $em[3];
 
-                // Фильтры name notName nameRegex notNameRegex
+                // Фильтры name notName nameRegex notNameRegex nameGlob notNameGlob
                 if (!$this->passesNameFilters($nameFile, $filter)) {
                     continue;
                 }
 
                 $pathToFile = $pathToDir . '/' . $nameFile;
 
-                // Фильтры path notPath pathRegex notPathRegex + кастомные VCS-паттерны
+                // Фильтры path notPath pathRegex notPathRegex pathGlob notPathGlob + кастомные VCS-паттерны
                 if (!$this->passesPathFilters($pathToFile, $filter, $customVcsPatterns)) {
                     continue;
                 }
@@ -182,7 +182,7 @@ final class EntryParser
     {
         $isMatch = ClosureStr::isMatch();
 
-        if ([] !== $filter->names || [] !== $filter->nameRegexes) {
+        if ([] !== $filter->names || [] !== $filter->nameRegexes || [] !== $filter->nameGlobs) {
             $matched = false;
 
             foreach ($filter->names as $name) {
@@ -195,6 +195,15 @@ final class EntryParser
             if (!$matched) {
                 foreach ($filter->nameRegexes as $regex) {
                     if ($isMatch($regex, $nameFile)) {
+                        $matched = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!$matched) {
+                foreach ($filter->nameGlobs as $glob) {
+                    if ($isMatch($this->globToRegex($glob), $nameFile)) {
                         $matched = true;
                         break;
                     }
@@ -218,6 +227,12 @@ final class EntryParser
             }
         }
 
+        foreach ($filter->notNameGlobs as $glob) {
+            if ($isMatch($this->globToRegex($glob), $nameFile)) {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -234,7 +249,7 @@ final class EntryParser
             }
         }
 
-        if ([] !== $filter->paths || [] !== $filter->pathRegexes) {
+        if ([] !== $filter->paths || [] !== $filter->pathRegexes || [] !== $filter->pathGlobs) {
             $matched = false;
 
             foreach ($filter->paths as $path) {
@@ -247,6 +262,15 @@ final class EntryParser
             if (!$matched) {
                 foreach ($filter->pathRegexes as $regex) {
                     if ($isMatch($regex, $pathToFile)) {
+                        $matched = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!$matched) {
+                foreach ($filter->pathGlobs as $glob) {
+                    if ($isMatch($this->globToRegex($glob), $pathToFile)) {
                         $matched = true;
                         break;
                     }
@@ -270,6 +294,81 @@ final class EntryParser
             }
         }
 
+        foreach ($filter->notPathGlobs as $glob) {
+            if ($isMatch($this->globToRegex($glob), $pathToFile)) {
+                return false;
+            }
+        }
+
         return true;
+    }
+
+    /**
+     * Converts a glob pattern to a regular expression.
+     *
+     * Supported wildcards:
+     * - `*` matches any sequence of characters
+     * - `?` matches any single character
+     * - `[abc]` matches any character in the set
+     * - `[!abc]` matches any character NOT in the set
+     */
+    private function globToRegex(string $glob): string
+    {
+        $regex   = '';
+        $len     = \strlen($glob);
+        $inClass = false;
+
+        for ($i = 0; $i < $len; $i++) {
+            $c = $glob[$i];
+
+            if ($inClass) {
+                if (']' === $c) {
+                    $inClass = false;
+                    $regex .= ']';
+                } else {
+                    $regex .= $c;
+                }
+                continue;
+            }
+
+            switch ($c) {
+                case '*':
+                    $regex .= '.*';
+                    break;
+
+                case '?':
+                    $regex .= '.';
+                    break;
+
+                case '[':
+                    $inClass = true;
+                    $regex  .= '[';
+                    // Negated character class: [!abc] → [^abc]
+                    if ($i + 1 < $len && '!' === $glob[$i + 1]) {
+                        $regex .= '^';
+                        $i++;
+                    }
+                    break;
+
+                case '.':
+                case '\\':
+                case '(':
+                case ')':
+                case '{':
+                case '}':
+                case '+':
+                case '^':
+                case '$':
+                case '|':
+                    $regex .= '\\' . $c;
+                    break;
+
+                default:
+                    $regex .= $c;
+                    break;
+            }
+        }
+
+        return Filter::DELIMITER . '^' . $regex . '$' . Filter::DELIMITER;
     }
 }
