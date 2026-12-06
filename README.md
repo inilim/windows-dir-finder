@@ -52,7 +52,7 @@ $finder = new WinDirFinder();
 $finder
     ->in('D:/projects')
     ->files()
-    ->name('*.php');
+    ->name('.php');
 
 foreach ($finder as $file) {
     echo $file->getRealPath() . PHP_EOL;
@@ -93,13 +93,13 @@ Duplicate paths are rejected with `InvalidArgumentException`.
 
 ### Filtering by name
 
-`name()` (glob) and `nameRegex()` (regex) form a **single inclusion group** — a file is included if it matches **at least one** pattern from either method (OR logic, same as Symfony Finder):
+`name()` (substring) and `nameRegex()` (regex) form a **single inclusion group** — a file is included if it matches **at least one** pattern from either method (OR logic, same as Symfony Finder):
 
 ```php
 $finder
-    ->name('*.php')          // glob inclusion
+    ->name('.php')           // substring inclusion
     ->nameRegex('/^src.*/')  // regex inclusion (OR with name)
-    ->notName('*Test.php')   // glob exclusion
+    ->notName('Test.php')    // substring exclusion
     ->notNameRegex('/^\./'); // regex exclusion (OR with notName)
 ```
 
@@ -111,9 +111,9 @@ $finder
 
 ```php
 $finder
-    ->path('/src/')             // path inclusion (glob)
+    ->path('/src/')             // path inclusion (substring)
     ->pathRegex('/\/tests?\//') // path inclusion (regex, OR with path)
-    ->notPath('/vendor/')       // path exclusion (glob)
+    ->notPath('/vendor/')       // path exclusion (substring)
     ->notPathRegex('/\/cache\//'); // path exclusion (regex, OR with notPath)
 ```
 
@@ -220,13 +220,13 @@ foreach ($finder as $item) {
 | `directories(): self` | Directories only |
 | `ignoreDotFiles(bool $ignore): self` | Toggles ignoring hidden files |
 | `ignoreVCS(bool $ignore): self` | Toggles ignoring VCS directories |
-| `name(string\|array $names): self` | Match by name (glob) |
+| `name(string\|array $names): self` | Match by name (substring) |
 | `nameRegex(string\|array $regexes): self` | Match by name regex |
-| `notName(string\|array $names): self` | Exclude by name (glob) |
+| `notName(string\|array $names): self` | Exclude by name (substring) |
 | `notNameRegex(string\|array $regexes): self` | Exclude by name regex |
-| `path(string\|array $paths): self` | Match by path (glob) |
+| `path(string\|array $paths): self` | Match by path (substring) |
 | `pathRegex(string\|array $regexes): self` | Match by path regex |
-| `notPath(string\|array $paths): self` | Exclude by path (glob) |
+| `notPath(string\|array $paths): self` | Exclude by path (substring) |
 | `notPathRegex(string\|array $regexes): self` | Exclude by path regex |
 | `sort(\Closure(SplFileInfo,SplFileInfo):int $callback): self` | Custom sort |
 | `sortByName(bool $useNaturalSort = false): self` | Sort by name |

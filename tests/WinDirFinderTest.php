@@ -467,7 +467,7 @@ final class WinDirFinderTest extends TestCase
     }
 
     /**
-     * name() и nameRegex() как единая группа включения (OR) +
+     * nameRegex() методы как единая группа включения (OR) +
      * notName() и notNameRegex() как единая группа исключения (OR).
      * Между группами - AND.
      */
@@ -477,7 +477,7 @@ final class WinDirFinderTest extends TestCase
         $symfonyFinder
             ->in($this->fixtureDir)
             ->files()
-            ->name('*.txt')
+            ->name('/\.txt$/')
             ->name('/\.log$/')
             ->notName('deep.txt')
             ->notName('/old_/')
@@ -488,7 +488,7 @@ final class WinDirFinderTest extends TestCase
         $winFinder
             ->in($this->fixtureDir)
             ->files()
-            ->name('*.txt')
+            ->nameRegex('/\.txt$/')
             ->nameRegex('/\.log$/')
             ->notName('deep.txt')
             ->notNameRegex('/old_/')
