@@ -6,11 +6,12 @@ namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\Arr;
 use Inilim\Tool\Assert;
-use Inilim\Tool\Closure\Path as ClosurePath;
 use Inilim\Tool\FS;
+use Inilim\Tool\ID;
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Path;
+use Inilim\Tool\VD;
 use Inilim\WinDirFinder\EntryParser;
 use Inilim\WinDirFinder\Filter;
 use Inilim\WinDirFinder\Mode;
@@ -19,6 +20,8 @@ use Inilim\WinDirFinder\SplFileInfo;
 use Symfony\Component\Process\Process;
 
 /**
+ * @api
+ *
  * @implements \IteratorAggregate<int,SplFileInfo>
  */
 final class WinDirFinder implements \IteratorAggregate, \Countable
@@ -289,15 +292,43 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function yieldOutputs(): \Generator
     {
-        if ('Windows' !== PHP_OS_FAMILY) {
+        if ('Windows' !== \PHP_OS_FAMILY) {
             throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
         }
         if ([] === $this->dirs) {
             throw Obj::sprintfLogicException('No directories to search. Call in() first.');
         }
 
-        foreach ($this->dirs as $pathToDir) {
-            yield $this->runDir($pathToDir);
+        $separator = '__' . ID::uuidv4() . '__';
+        $command = $this->buildCommand($separator);
+        // VD::de($command);
+
+        // fromShellCommandline не обрабатывает команду, нас это устраивает
+        $process = \DIClass(Process::class, [[]])::fromShellCommandline($command);
+        unset($command);
+        $process->setTimeout(null);
+        $process->run();
+
+        if (!$process->isSuccessful()) {
+            $error = LarStr::trim($process->getErrorOutput());
+
+            if ('' === $error) {
+                $error = LarStr::trim($process->getOutput());
+            }
+
+            throw Obj::sprintfRuntimeException(
+                'DIR command failed: %s',
+                ['' === $error ? 'unknown error' : $error]
+            );
+        }
+
+        $parts = $process->getOutput();
+        $parts = \explode($separator, $parts);
+        unset($separator);
+
+        foreach ($this->dirs as $idx => $pathToDir) {
+            yield new Output($parts[$idx], $this->mode, $pathToDir);
+            unset($parts[$idx]);
         }
     }
 
@@ -345,48 +376,26 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
     }
 
-    private function runDir(string $pathToDir): Output
+    private function buildCommand(string $separator): string
     {
         $a_flag = match (true) {
             (bool)($this->mode & Mode::ONLY_DIRS) => '/ad',
             (bool)($this->mode & Mode::ONLY_FILES) => '/a-d',
-            (bool)($this->mode & Mode::FILES_AND_DIRS) => '/a', // показать все файлы, включая скрытые и системные.
+            (bool)($this->mode & Mode::FILES_AND_DIRS) => '/a',
         };
 
-        $flags = [
-            '/s', // рекурсивно
-            // '/b', // упрощенный формат списка
-            '/-c', // убирает пробельный разделитель в числах "17 595" > "17595"
+        $flags = \implode(' ', [
+            '/s',   // рекурсивно
+            '/-c',  // убирает пробельный разделитель в числах "17 595" > "17595"
             $a_flag,
             '/t:w', // Дата последней записи
-        ];
-        $flags = \implode(' ', $flags);
-        $command = \sprintf('dir "%s" %s', $pathToDir, $flags);
-        // fromShellCommandline не обрабатывает команду, нас это устраивает
-        $process = \DIClass(Process::class, [[]])::fromShellCommandline($command);
-        $process->setTimeout(null);
-        $process->run();
+        ]);
 
-        if (!$process->isSuccessful()) {
-            $error = LarStr::trim($process->getErrorOutput());
-
-            if ('' === $error) {
-                $error = LarStr::trim($process->getOutput());
-            }
-
-            throw Obj::sprintfRuntimeException(
-                'DIR command failed for "%s": %s',
-                [
-                    $pathToDir,
-                    '' === $error ? 'unknown error' : $error
-                ]
-            );
+        $commands = [];
+        foreach ($this->dirs as $pathToDir) {
+            $commands[] = \sprintf('dir "%s" %s', $pathToDir, $flags);
         }
 
-        return new Output(
-            $process->getOutput(),
-            $this->mode,
-            $pathToDir
-        );
+        return \implode(' & ' . \sprintf('echo %s', $separator) . ' & ', $commands);
     }
 }
