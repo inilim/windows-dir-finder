@@ -391,6 +391,18 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
+     * Checks if the finder yields at least one entry.
+     */
+    function hasResults(): bool
+    {
+        foreach ($this->yieldEntries() as $entry) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * @return \Generator<int,Output>
      */
     function yieldOutputs(): \Generator
