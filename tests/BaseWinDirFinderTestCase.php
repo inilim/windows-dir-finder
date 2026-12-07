@@ -8,8 +8,6 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * TODO нужно проверить все тесты на дубли и убрать лишние или обьединить
- * 
  * @internal
  */
 abstract class BaseWinDirFinderTestCase extends TestCase

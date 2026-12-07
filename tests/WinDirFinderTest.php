@@ -495,6 +495,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $files = \array_values($files);
 
         $baseTime = \time() - 3600;
+
         foreach ($files as $index => $file) {
             \touch($file, $baseTime + $index * 120);
         }
@@ -551,6 +552,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $outputs = \iterator_to_array($finder->yieldOutputs(), false);
 
         $this->assertCount(2, $outputs);
+
         foreach ($outputs as $output) {
             $this->assertInstanceOf(Output::class, $output);
             $this->assertNotSame('', $output->value);
@@ -564,6 +566,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
     function testInInvalidDirThrows(): void
     {
         $finder = new WinDirFinder();
+
         $this->expectException(\InvalidArgumentException::class);
         $finder->in($this->fixtureDir . '/missing_dir');
     }
@@ -572,6 +575,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
     {
         $finder = new WinDirFinder();
         $finder->in($this->fixtureDir);
+
         $this->expectException(\InvalidArgumentException::class);
         $finder->in($this->fixtureDir);
     }
@@ -610,7 +614,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $this->assertContains('regular_file.txt', $paths);
         $this->assertContains(' leading_space_file.txt', $paths);
         $this->assertContains(' leading_space_dir/inner.txt', $paths);
-
         $this->assertNotContains(' .space_dot_file.txt', $paths);
         $this->assertNotContains(' .space_dot_dir/inner.txt', $paths);
         $this->assertNotContains('.dot_file.txt', $paths);
@@ -647,7 +650,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
 
         $this->assertContains('regular', $paths);
         $this->assertContains(' leading_space_dir', $paths);
-
         $this->assertNotContains(' .space_dot_dir', $paths);
         $this->assertNotContains('.dot_dir', $paths);
     }
@@ -682,7 +684,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $this->assertContains(' leading_space_dir', $paths);
         $this->assertContains(' leading_space_file.txt', $paths);
         $this->assertContains(' leading_space_dir/inner.txt', $paths);
-
         $this->assertNotContains(' .space_dot_dir', $paths);
         $this->assertNotContains(' .space_dot_file.txt', $paths);
         $this->assertNotContains(' .space_dot_dir/inner.txt', $paths);
@@ -772,7 +773,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wfPaths = $this->collectRelativePaths($wf, $this->comboFixtureDir, true);
 
         $this->assertSame($sfPaths, $wfPaths);
-
         $this->assertNotContains('.env', $wfPaths);
         $this->assertNotContains('.htaccess', $wfPaths);
     }
@@ -1432,34 +1432,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
     // EXTENDED SORT TESTS (flat directories, SF comparison safe)
     // =====================================================================
 
-    function testSortByNameExtended(): void
-    {
-        $sf = new Finder();
-        $sf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
-
-        $wf = new WinDirFinder();
-        $wf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName();
-
-        $this->assertSame(
-            $this->collectRelativePaths($sf, $this->flatFixtureDir, false),
-            $this->collectRelativePaths($wf, $this->flatFixtureDir, false)
-        );
-    }
-
-    function testSortByNameNaturalExtended(): void
-    {
-        $sf = new Finder();
-        $sf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true);
-
-        $wf = new WinDirFinder();
-        $wf->in($this->flatFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortByName(true);
-
-        $this->assertSame(
-            $this->collectRelativePaths($sf, $this->flatFixtureDir, false),
-            $this->collectRelativePaths($wf, $this->flatFixtureDir, false)
-        );
-    }
-
     function testReverseSortByNameNaturalExtended(): void
     {
         $sf = new Finder();
@@ -1471,34 +1443,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $this->assertSame(
             $this->collectRelativePaths($sf, $this->flatFixtureDir, false),
             $this->collectRelativePaths($wf, $this->flatFixtureDir, false)
-        );
-    }
-
-    function testSortBySizeExtended(): void
-    {
-        $sf = new Finder();
-        $sf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize();
-
-        $wf = new WinDirFinder();
-        $wf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize();
-
-        $this->assertSame(
-            $this->collectRelativePaths($sf, $this->sizeFixtureDir, false),
-            $this->collectRelativePaths($wf, $this->sizeFixtureDir, false)
-        );
-    }
-
-    function testReverseSortBySizeExtended(): void
-    {
-        $sf = new Finder();
-        $sf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize()->reverseSorting();
-
-        $wf = new WinDirFinder();
-        $wf->in($this->sizeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize()->reverseSorting();
-
-        $this->assertSame(
-            $this->collectRelativePaths($sf, $this->sizeFixtureDir, false),
-            $this->collectRelativePaths($wf, $this->sizeFixtureDir, false)
         );
     }
 
@@ -1582,6 +1526,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wfPaths = $this->collectRelativePaths($wf, $this->comboFixtureDir, true);
 
         $this->assertSame($sfPaths, $wfPaths);
+
         $this->assertContains('(copy).txt', $wfPaths);
         $this->assertContains('[backup].txt', $wfPaths);
         $this->assertContains('file+plus.txt', $wfPaths);
@@ -1735,6 +1680,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wf->in($this->unicodeFixtureDir)->files()->ignoreDotFiles(false)->ignoreVCS(false)->sortBySize();
 
         $array = $wf->toArray();
+
         $this->assertCount(6, $array);
 
         for ($i = 1, $count = \count($array); $i < $count; $i++) {
@@ -1841,10 +1787,12 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wf->in($this->fixtureDir)->directories()->sortByName()->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $wf->toArray();
+
         $names = [];
         foreach ($array as $f) {
             $names[] = $f->output_filename;
         }
+
         for ($i = 1, $count = \count($names); $i < $count; $i++) {
             $this->assertLessThanOrEqual(0, \strcasecmp($names[$i - 1], $names[$i]));
         }
@@ -1873,6 +1821,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wf->in($this->fixtureDir)->directories()->nameGlob('*sub*')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $wf->toArray();
+
         foreach ($array as $f) {
             $this->assertTrue($f->output_is_dir);
             $this->assertStringContainsStringIgnoringCase('sub', $f->output_filename);
@@ -1885,6 +1834,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wf->in($this->fixtureDir)->directories()->notNameRegex('/^dir/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $wf->toArray();
+
         foreach ($array as $f) {
             $this->assertTrue($f->output_is_dir);
             $this->assertMatchesRegularExpression('/^(?!dir)/i', $f->output_filename);
@@ -1897,6 +1847,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wf->in($this->fixtureDir)->directories()->pathGlob('*/dir1/*')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $wf->toArray();
+
         foreach ($array as $f) {
             $this->assertTrue($f->output_is_dir);
         }
@@ -1908,6 +1859,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wf->in($this->fixtureDir)->directories()->notPathRegex('/deep_nested/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $wf->toArray();
+
         foreach ($array as $f) {
             $this->assertTrue($f->output_is_dir);
             $this->assertStringNotContainsString('deep_nested', \str_replace('\\', '/', $f->output_pathname));
@@ -1920,9 +1872,11 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wf->in($this->fixtureDir)->directories()->sortByModifiedTime()->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $wf->toArray();
+
         for ($i = 1, $count = \count($array); $i < $count; $i++) {
             $prev = $array[$i - 1]->output_modified_at->getTimestamp();
             $curr = $array[$i]->output_modified_at->getTimestamp();
+
             $this->assertLessThanOrEqual($curr, $prev);
         }
     }
@@ -1933,10 +1887,12 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wf->in($this->fixtureDir)->directories()->sortByName()->reverseSorting()->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $wf->toArray();
+
         $names = [];
         foreach ($array as $f) {
             $names[] = $f->output_filename;
         }
+
         for ($i = 1, $count = \count($names); $i < $count; $i++) {
             $this->assertGreaterThanOrEqual(0, \strcasecmp($names[$i - 1], $names[$i]));
         }
@@ -1948,6 +1904,7 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wf->in($this->fixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(false);
 
         $array = $wf->toArray();
+
         $this->assertCount($wf->count(), $array);
 
         foreach ($array as $item) {

@@ -26,12 +26,11 @@ final class EntryParser
 
         if ([] !== $filter->depths) {
             // Depth-фильтр: удаляем целые <dir> блоки, не подходящие по глубине
-
             (static function (Filter $filter, Output $output): void {
-                $offset = 0;
+                $offset    = 0;
                 $searchDir = $output->path_to_dir;
                 $output_value = &$output->value;
-                $depths = &$filter->depths;
+                $depths    = &$filter->depths;
                 $searchDirLen = \strlen($searchDir);
                 $trim = ClosureLarStr::trim();
 
@@ -45,11 +44,11 @@ final class EntryParser
                     [$fullText, $fullOffset] = $match[0];
                     /**
                      * @var string $fullText
-                     * @var int $fullOffset
+                     * @var int    $fullOffset
                      */
-                    $ptdPath = $match[1][0];
-                    $len     = \strlen($fullText);
 
+                    $ptdPath  = $match[1][0];
+                    $len      = \strlen($fullText);
                     $relative = \substr($ptdPath, $searchDirLen);
                     $relative = $trim($relative, '/');
                     $depth    = '' === $relative ? 0 : \substr_count($relative, '/') + 1;
@@ -64,16 +63,16 @@ final class EntryParser
             })($filter, $output);
         }
 
-        $prepare = \DIClass(PrepareOutput::class);
+        $prepare  = \DIClass(PrepareOutput::class);
         $searchDir = $output->path_to_dir;
-        $mode = $output->mode;
+        $mode     = $output->mode;
         $ignoreDotFiles = (bool) ($mode & Mode::IGNORE_DOT_FILES);
 
         // Какие фильтры можем принять на весь output, применяем тут
         $regexesOutput = [];
+
         if ([] !== $defaultVcsPatterns) {
             $t = [];
-            // TODO Нужен тест который бы мог сломатся если нету preg_quote
             foreach ($defaultVcsPatterns as $pattern) {
                 $t[] = \preg_quote($pattern, Filter::DELIMITER);
             }
@@ -92,7 +91,6 @@ final class EntryParser
 
         if ([] !== $filter->notNames) {
             $t = [];
-            // TODO Нужен тест который бы мог сломатся если нету preg_quote
             foreach ($filter->notNames as $name) {
                 $t[] = \preg_quote($name, Filter::DELIMITER);
             }
@@ -104,13 +102,10 @@ final class EntryParser
         }
 
         if ([] !== $filter->notPaths) {
-
             $t = [];
-            // TODO Нужен тест который бы мог сломатся если нету preg_quote
             foreach ($filter->notPaths as $path) {
                 $t[] = \preg_quote($path, Filter::DELIMITER);
             }
-
             // notPath тут частичный, поэтому он будет еще раз проверятся в entry
             $regexesOutput[] = [
                 \sprintf('#<ptd>.*?(%s).*?</ptd>#m', \implode('|', $t)),
@@ -120,7 +115,6 @@ final class EntryParser
         }
 
         if ($ignoreDotFiles) {
-            // TODO Нужен тест который бы мог сломатся если нету preg_quote
             $qSearchDir = \preg_quote($searchDir, Filter::DELIMITER);
 
             // если папка начинается с точки (пробел перед точкой - тоже скрытый)
@@ -129,6 +123,7 @@ final class EntryParser
                 \sprintf('#<ptd>%s/\h*\..*?</ptd>#m', $qSearchDir),
                 ''
             ];
+
             // если вложенная папка начинается с точки
             // ".gitignore" and " .gitignore"
             $regexesOutput[] = [
@@ -156,15 +151,14 @@ final class EntryParser
         }
         unset($regexesOutput);
 
-
         foreach ($prepare->tagDirIterator($output, $lazyClear) as $tagDir) {
             [$tagDir] = $lazyClear ? [$tagDir] : $tagDir;
-
 
             // Фильтры output могут очищать entry
             if (!\str_contains($tagDir, '<e>')) {
                 continue;
             }
+
             // Фильтры output могут очищать path to dir
             if (!\str_contains($tagDir, '<ptd>')) {
                 continue;
@@ -191,6 +185,7 @@ final class EntryParser
                 [$tagEntry] = $lazyClear ? [$tagEntry] : $tagEntry;
 
                 $isDir = \str_contains($tagEntry, '<is-dir/>');
+
                 if ($isDir) {
                     $tagEntry = \strtr($tagEntry, ['<is-dir/>' => '']);
                     $pattern = '/<dt>(.*?)<\/dt><n>(.*?)<\/n>/s';
@@ -215,10 +210,9 @@ final class EntryParser
                     continue;
                 }
 
-
                 $dateTimeStr = $em[1];
-                $size = $isDir ? null : (int)$em[2];
-                $modifiedAt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $dateTimeStr);
+                $size        = $isDir ? null : (int)$em[2];
+                $modifiedAt  = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $dateTimeStr);
 
                 yield new SplFileInfo(
                     $pathToFile,
@@ -389,11 +383,9 @@ final class EntryParser
                 case '*':
                     $regex .= '.*';
                     break;
-
                 case '?':
                     $regex .= '.';
                     break;
-
                 case '[':
                     $inClass = true;
                     $regex  .= '[';
@@ -403,7 +395,6 @@ final class EntryParser
                         $i++;
                     }
                     break;
-
                 case '.':
                 case '\\':
                 case '(':
@@ -416,7 +407,6 @@ final class EntryParser
                 case '|':
                     $regex .= '\\' . $c;
                     break;
-
                 default:
                     $regex .= $c;
                     break;
