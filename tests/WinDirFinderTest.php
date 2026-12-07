@@ -773,7 +773,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
 
         $this->assertSame($sfPaths, $wfPaths);
 
-        // .env and .htaccess are hidden - must not appear
         $this->assertNotContains('.env', $wfPaths);
         $this->assertNotContains('.htaccess', $wfPaths);
     }
@@ -782,9 +781,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
     // COMBO FIXTURE — NAME FILTERS (SF comparison with regex adjustment)
     // =====================================================================
 
-    /**
-     * WF name('.php') = substring. SF name('/\.php/') = regex for substring equivalence.
-     */
     function testComboNamePhp(): void
     {
         $sf = new Finder();
@@ -827,9 +823,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         );
     }
 
-    /**
-     * Regex matching: both SF and WF use regex when pattern starts with delimiter.
-     */
     function testComboNameRegexTest(): void
     {
         $sf = new Finder();
@@ -964,11 +957,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
     // COMBO FIXTURE — CROSS-GROUP COMBINATIONS (SF comparison)
     // =====================================================================
 
-    /**
-     * name + path = AND between groups.
-     * WF: name('.php') + path('src').
-     * SF: name('/\.php/') + path('src').
-     */
     function testComboNamePhpAndPathSrc(): void
     {
         $sf = new Finder();
@@ -983,11 +971,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         );
     }
 
-    /**
-     * name + notPath = AND.
-     * WF: name('.php') + notPath('vendor').
-     * SF: name('/\.php/') + notPath('vendor').
-     */
     function testComboNamePhpAndNotPathVendor(): void
     {
         $sf = new Finder();
@@ -1002,11 +985,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         );
     }
 
-    /**
-     * notName + path = AND.
-     * WF: notName('View') (substring) + path('src').
-     * SF: notName('/View/') (regex) + path('src').
-     */
     function testComboNotNamePhpAndPathSrc(): void
     {
         $sf = new Finder();
@@ -1021,12 +999,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         );
     }
 
-    /**
-     * All 4 name filters together:
-     *   name('.php') + nameRegex('/Spec/') = OR inclusion
-     *   notName('View') + notNameRegex('/Controller/') = OR exclusion
-     *   Between groups: AND
-     */
     function testComboAllNameFilters(): void
     {
         $sf = new Finder();
@@ -1051,11 +1023,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         );
     }
 
-    /**
-     * All 4 path filters together:
-     *   path('src') + pathRegex('#config#') = OR inclusion
-     *   notPath('vendor') + notPathRegex('#docs#') = OR exclusion
-     */
     function testComboAllPathFilters(): void
     {
         $sf = new Finder();
@@ -1080,11 +1047,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         );
     }
 
-    /**
-     * All 8 filters at once:
-     *   name('.php') + name('.json') + notName('bootstrap') + notNameRegex('/\.env/')
-     *   + path('src') + pathRegex('#config#') + notPath('vendor') + notPathRegex('#Tests#')
-     */
     function testComboAllFilters(): void
     {
         $sf = new Finder();
@@ -1117,10 +1079,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         );
     }
 
-    /**
-     * ignoreDotFiles(true) + name filter.
-     * Hidden files excluded BEFORE name filter application.
-     */
     function testComboIgnoreDotFilesWithFilters(): void
     {
         $sf = new Finder();
@@ -1187,9 +1145,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         }
     }
 
-    /**
-     * Pattern that matches nothing should yield empty result.
-     */
     function testComboEmptyResult(): void
     {
         $sf = new Finder();
@@ -1207,11 +1162,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
     // COMBO FIXTURE — MULTIPLE PATTERNS (OR logic)
     // =====================================================================
 
-    /**
-     * Multiple name() patterns form OR group.
-     * WF: name(['.php', '.json']) — substring.
-     * SF: name(['/\.php/', '/\.json/']) — regex for substring equivalence.
-     */
     function testComboNameMultiplePatterns(): void
     {
         $sf = new Finder();
@@ -1330,7 +1280,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
 
     // =====================================================================
     // COMBO FIXTURE — SORT VERIFICATION (WF-only, no SF comparison)
-    // SF sortByName sorts by full path, WF by basename — different for nested dirs.
     // =====================================================================
 
     function testComboSortByNameVerification(): void
@@ -1346,7 +1295,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
             $names[] = $f->output_filename;
         }
 
-        // Verify sorted by basename (case-insensitive)
         for ($i = 1, $count = \count($names); $i < $count; $i++) {
             $this->assertLessThanOrEqual(
                 0,
@@ -1411,7 +1359,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
             $names[] = $f->output_filename;
         }
 
-        // Reverse sorted: each element should be >= next
         for ($i = 1, $count = \count($names); $i < $count; $i++) {
             $this->assertGreaterThanOrEqual(
                 0,
@@ -1591,10 +1538,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
     // MULTI-IN TESTS
     // =====================================================================
 
-    /**
-     * Multiple in() directories with name filter.
-     * WF name('.txt') = substring. SF name('/\.txt/') = regex for substring equivalence.
-     */
     function testMultipleInWithFilters(): void
     {
         $dirs = [$this->fixtureDir, $this->comboFixtureDir];
@@ -1627,11 +1570,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
     // SPECIAL CHARACTER FILENAME TESTS (SF comparison)
     // =====================================================================
 
-    /**
-     * Verifies that files with special ASCII characters in names
-     * are found by both finders identically.
-     * Special chars: ( ) [ ] + @ ~
-     */
     function testSpecialCharFiles(): void
     {
         $sf = new Finder();
@@ -1644,8 +1582,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $wfPaths = $this->collectRelativePaths($wf, $this->comboFixtureDir, true);
 
         $this->assertSame($sfPaths, $wfPaths);
-
-        // Verify all special char files are found
         $this->assertContains('(copy).txt', $wfPaths);
         $this->assertContains('[backup].txt', $wfPaths);
         $this->assertContains('file+plus.txt', $wfPaths);
@@ -1653,13 +1589,8 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $this->assertContains('backup~.txt', $wfPaths);
     }
 
-    /**
-     * name() filter with special chars in filenames.
-     * WF name('+') — substring. SF name('/\+/') — regex.
-     */
     function testNameWithSpecialChars(): void
     {
-        // substring '+' in filename
         $sf = new Finder();
         $sf->in($this->comboFixtureDir)->files()->name('/\+/')->ignoreDotFiles(false)->ignoreVCS(false);
 
@@ -1671,7 +1602,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
             $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
         );
 
-        // substring '@' in filename
         $sf2 = new Finder();
         $sf2->in($this->comboFixtureDir)->files()->name('/@/')->ignoreDotFiles(false)->ignoreVCS(false);
 
@@ -1683,7 +1613,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
             $this->collectRelativePaths($wf2, $this->comboFixtureDir, true)
         );
 
-        // substring '~' in filename
         $sf3 = new Finder();
         $sf3->in($this->comboFixtureDir)->files()->name('/~/')->ignoreDotFiles(false)->ignoreVCS(false);
 
@@ -1695,7 +1624,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
             $this->collectRelativePaths($wf3, $this->comboFixtureDir, true)
         );
 
-        // substring 'copy' in filename — should match '(copy).txt'
         $sf4 = new Finder();
         $sf4->in($this->comboFixtureDir)->files()->name('/copy/')->ignoreDotFiles(false)->ignoreVCS(false);
 
@@ -1709,18 +1637,9 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
     }
 
     // =====================================================================
-    // UNICODE FIXTURE TESTS (WF-only: dir output encoding != readdir encoding)
-    //
-    // On Windows, `dir` outputs Cyrillic in CP866 (OEM) while PHP's readdir
-    // returns filenames in Windows-1251 (ANSI). These are different byte
-    // sequences for the same filename, so SF/WF byte-level comparison
-    // is unreliable for non-ASCII names.
+    // UNICODE FIXTURE TESTS (WF-only)
     // =====================================================================
 
-    /**
-     * Verifies WF finds all Unicode-named files.
-     * Does not compare with SF due to encoding differences.
-     */
     function testUnicodeFilesAreFound(): void
     {
         $wf = new WinDirFinder();
@@ -1728,7 +1647,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
 
         $array = $wf->toArray();
 
-        // 6 files in unicode_fixtures
         $this->assertCount(6, $array);
 
         foreach ($array as $entry) {
@@ -1739,11 +1657,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         }
     }
 
-    /**
-     * name('.txt') on Unicode fixtures: should match all .txt files
-     * regardless of the non-ASCII prefix, because '.txt' is pure ASCII
-     * and matches in any single-byte encoding.
-     */
     function testUnicodeNameFilter(): void
     {
         $wf = new WinDirFinder();
@@ -1751,18 +1664,13 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
 
         $array = $wf->toArray();
 
-        // .txt files: файл.txt, données.txt, naïve.txt
         $this->assertCount(3, $array);
 
         foreach ($array as $entry) {
-            // .txt is ASCII — guaranteed present in output_filename bytes
             $this->assertStringContainsString('.txt', $entry->output_filename);
         }
     }
 
-    /**
-     * name('.json') on Unicode fixtures.
-     */
     function testUnicodeNameJsonFilter(): void
     {
         $wf = new WinDirFinder();
@@ -1770,14 +1678,10 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
 
         $array = $wf->toArray();
 
-        // данные.json
         $this->assertCount(1, $array);
         $this->assertStringContainsString('.json', $array[0]->output_filename);
     }
 
-    /**
-     * name('.php') on Unicode fixtures.
-     */
     function testUnicodeNamePhpFilter(): void
     {
         $wf = new WinDirFinder();
@@ -1785,14 +1689,10 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
 
         $array = $wf->toArray();
 
-        // сервис.php
         $this->assertCount(1, $array);
         $this->assertStringContainsString('.php', $array[0]->output_filename);
     }
 
-    /**
-     * name('.md') on Unicode fixtures.
-     */
     function testUnicodeNameMdFilter(): void
     {
         $wf = new WinDirFinder();
@@ -1800,14 +1700,10 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
 
         $array = $wf->toArray();
 
-        // café.md
         $this->assertCount(1, $array);
         $this->assertStringContainsString('.md', $array[0]->output_filename);
     }
 
-    /**
-     * notName('.txt') on Unicode fixtures: excludes .txt, keeps others.
-     */
     function testUnicodeNotNameFilter(): void
     {
         $wf = new WinDirFinder();
@@ -1815,7 +1711,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
 
         $array = $wf->toArray();
 
-        // non-txt: данные.json, сервис.php, café.md = 3 files
         $this->assertCount(3, $array);
 
         foreach ($array as $entry) {
@@ -1834,9 +1729,6 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $this->assertNotEmpty($array);
     }
 
-    /**
-     * sortBySize on Unicode fixtures — verifies ordering is correct.
-     */
     function testUnicodeSortBySize(): void
     {
         $wf = new WinDirFinder();
@@ -1867,5 +1759,199 @@ final class WinDirFinderTest extends BaseWinDirFinderTestCase
         $this->assertCount(1, $outputs);
         $this->assertInstanceOf(Output::class, $outputs[0]);
         $this->assertNotSame('', $outputs[0]->value);
+    }
+
+    // =====================================================================
+    // ADDITIONAL DIRECTORIES TESTS
+    // =====================================================================
+
+    function testDirectoriesWithNameFilter(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->fixtureDir)->directories()->name('/dir/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->nameRegex('/dir/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->fixtureDir, true),
+            $this->collectRelativePaths($wf, $this->fixtureDir, true)
+        );
+    }
+
+    function testDirectoriesWithPathFilter(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->fixtureDir)->directories()->path('/dir1/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->pathRegex('/dir1/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->fixtureDir, true),
+            $this->collectRelativePaths($wf, $this->fixtureDir, true)
+        );
+    }
+
+    function testDirectoriesWithNotPathFilter(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->fixtureDir)->directories()->notPath('/dir2/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->notPathRegex('/dir2/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->fixtureDir, true),
+            $this->collectRelativePaths($wf, $this->fixtureDir, true)
+        );
+    }
+
+    function testDirectoriesIgnoreDotFiles(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->fixtureDir)->directories()->ignoreDotFiles(true)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->ignoreDotFiles(true)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->fixtureDir, true),
+            $this->collectRelativePaths($wf, $this->fixtureDir, true)
+        );
+    }
+
+    function testDirectoriesIgnoreVCS(): void
+    {
+        $sf = new Finder();
+        $sf->in($this->fixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(true);
+
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(true);
+
+        $this->assertSame(
+            $this->collectRelativePaths($sf, $this->fixtureDir, true),
+            $this->collectRelativePaths($wf, $this->fixtureDir, true)
+        );
+    }
+
+    function testDirectoriesSortByName(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->sortByName()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+        $names = [];
+        foreach ($array as $f) {
+            $names[] = $f->output_filename;
+        }
+        for ($i = 1, $count = \count($names); $i < $count; $i++) {
+            $this->assertLessThanOrEqual(0, \strcasecmp($names[$i - 1], $names[$i]));
+        }
+    }
+
+    function testDirectoriesMultipleIn(): void
+    {
+        $dir1 = $this->fixtureDir . '/dir1';
+        $dir2 = $this->fixtureDir . '/dir2';
+
+        $sf = new Finder();
+        $sf->in([$dir1, $dir2])->directories()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $wf = new WinDirFinder();
+        $wf->in([$dir1, $dir2])->directories()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $this->assertSame(
+            $this->collectMultiRelativePaths($sf, [$dir1, $dir2], true),
+            $this->collectMultiRelativePaths($wf, [$dir1, $dir2], true)
+        );
+    }
+
+    function testDirectoriesNameGlob(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->nameGlob('*sub*')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+        foreach ($array as $f) {
+            $this->assertTrue($f->output_is_dir);
+            $this->assertStringContainsStringIgnoringCase('sub', $f->output_filename);
+        }
+    }
+
+    function testDirectoriesNotNameRegex(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->notNameRegex('/^dir/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+        foreach ($array as $f) {
+            $this->assertTrue($f->output_is_dir);
+            $this->assertMatchesRegularExpression('/^(?!dir)/i', $f->output_filename);
+        }
+    }
+
+    function testDirectoriesPathGlob(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->pathGlob('*/dir1/*')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+        foreach ($array as $f) {
+            $this->assertTrue($f->output_is_dir);
+        }
+    }
+
+    function testDirectoriesNotPathRegex(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->notPathRegex('/deep_nested/')->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+        foreach ($array as $f) {
+            $this->assertTrue($f->output_is_dir);
+            $this->assertStringNotContainsString('deep_nested', \str_replace('\\', '/', $f->output_pathname));
+        }
+    }
+
+    function testDirectoriesSortByModifiedTime(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->sortByModifiedTime()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+        for ($i = 1, $count = \count($array); $i < $count; $i++) {
+            $prev = $array[$i - 1]->output_modified_at->getTimestamp();
+            $curr = $array[$i]->output_modified_at->getTimestamp();
+            $this->assertLessThanOrEqual($curr, $prev);
+        }
+    }
+
+    function testDirectoriesReverseSorting(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->sortByName()->reverseSorting()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+        $names = [];
+        foreach ($array as $f) {
+            $names[] = $f->output_filename;
+        }
+        for ($i = 1, $count = \count($names); $i < $count; $i++) {
+            $this->assertGreaterThanOrEqual(0, \strcasecmp($names[$i - 1], $names[$i]));
+        }
+    }
+
+    function testDirectoriesCountAndToArray(): void
+    {
+        $wf = new WinDirFinder();
+        $wf->in($this->fixtureDir)->directories()->ignoreDotFiles(false)->ignoreVCS(false);
+
+        $array = $wf->toArray();
+        $this->assertCount($wf->count(), $array);
+
+        foreach ($array as $item) {
+            $this->assertTrue($item->output_is_dir);
+        }
     }
 }
