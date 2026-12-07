@@ -75,12 +75,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         $normPath = ClosurePath::normalize();
         $realPath = ClosurePath::realPath();
         $isDir = ClosureFS::isDir();
+        $stringNotEmpty = ClosureAssert::stringNotEmpty();
         $d = &$this->dirs;
 
         foreach ((array) $dirs as $dir) {
-            if (!\is_string($dir) || '' === $dir) {
-                throw new \InvalidArgumentException('Directory path must be a non-empty string.');
-            }
+            $stringNotEmpty($dir, 'Directory path must be a non-empty string.');
 
             $path = $realPath($dir);
 
