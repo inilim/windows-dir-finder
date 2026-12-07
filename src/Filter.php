@@ -68,4 +68,9 @@ class Filter
      * @var string[]
      */
     public array $notPathGlobs = [];
+
+    /**
+     * @var int[]
+     */
+    public array $depths = [];
 }

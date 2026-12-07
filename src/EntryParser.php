@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\Closure\Str as ClosureStr;
+use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
 use Inilim\Tool\Str;
 use Inilim\WinDirFinder\Filter;
@@ -30,8 +31,42 @@ final class EntryParser
         $mode = $output->mode;
         $ignoreDotFiles = (bool) ($mode & Mode::IGNORE_DOT_FILES);
 
-        // Какие фильтры можем принять на весь output, применяем тут
+        // Depth-фильтр: удаляем целые <dir> блоки, не подходящие по глубине
+        if ([] !== $filter->depths) {
+            $offset         = 0;
+            $output_value   = &$output->value;
+            $searchDirLen   = \strlen($searchDir);
 
+            while (\preg_match(
+                '/<dir><ptd>([^<]+)<\/ptd>.*?<\/dir>/s',
+                $output_value,
+                $match,
+                \PREG_OFFSET_CAPTURE,
+                $offset
+            )) {
+                [$fullText, $fullOffset] = $match[0];
+                /**
+                 * @var string $fullText
+                 * @var int $fullOffset
+                 */
+                $ptdPath = $match[1][0];
+                $len     = \strlen($fullText);
+
+                $relative = \substr($ptdPath, $searchDirLen);
+                $relative = LarStr::trim($relative, '/');
+                $depth    = '' === $relative ? 0 : \substr_count($relative, '/') + 1;
+
+                if (!\in_array($depth, $filter->depths, true)) {
+                    $output_value = \substr_replace($output_value, '', $fullOffset, $len);
+                    $offset       = $fullOffset;
+                } else {
+                    $offset = $fullOffset + $len;
+                }
+            }
+            unset($output_value);
+        }
+
+        // Какие фильтры можем принять на весь output, применяем тут
         $regexesOutput = [];
         if ([] !== $defaultVcsPatterns) {
             $t = [];
@@ -84,8 +119,8 @@ final class EntryParser
         if ($ignoreDotFiles) {
             // TODO Нужен тест который бы мог сломатся если нету preg_quote
             $qSearchDir = \preg_quote($searchDir, Filter::DELIMITER);
-            // если папка начинается с точки (пробел перед точкой - тоже скрытый)
 
+            // если папка начинается с точки (пробел перед точкой - тоже скрытый)
             // ".git" and " .git"
             $regexesOutput[] = [
                 \sprintf('#<ptd>%s/\h*\..*?</ptd>#m', $qSearchDir),

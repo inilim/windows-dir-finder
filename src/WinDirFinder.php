@@ -276,6 +276,21 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
+     * @param int|int[] $depths
+     */
+    function depth(int|array $depths): self
+    {
+        foreach ((array) $depths as $depth) {
+            if (0 > $depth) {
+                throw Obj::sprintfInvalidArgumentException('Depth must be a non-negative integer.');
+            }
+            $this->filter->depths[] = $depth;
+        }
+        $this->filter->depths = \array_values(\array_unique($this->filter->depths));
+        return $this;
+    }
+
+    /**
      * @param \Closure(SplFileInfo, SplFileInfo):int $callback
      */
     function sort(\Closure $callback): self

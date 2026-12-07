@@ -154,6 +154,19 @@ Glob patterns support:
 > For complex path patterns (lookaheads, alternations, etc.), `pathRegex()` is more powerful.
 > Both approaches coexist and can be combined freely.
 
+### Filtering by depth
+
+`depth()` restricts results to entries at specific directory depths relative to the search root. Depth 0 means entries directly in the search root, depth 1 means entries in immediate subdirectories, and so on:
+
+```php
+$finder
+    ->depth(0)             // only entries directly in the search root
+    ->depth([0, 1])        // entries at depth 0 and 1
+    ->depth([0, 2, 4]);    // entries at depths 0, 2, and 4
+```
+
+> 💡 The depth is calculated per search root. When using multiple `in()` directories, each root has its own independent depth 0.
+
 ### Ignoring VCS and hidden files
 
 ```php
@@ -269,6 +282,7 @@ foreach ($finder as $item) {
 | `notPath(string\|array $paths): self` | Exclude by path (substring) |
 | `notPathRegex(string\|array $regexes): self` | Exclude by path regex |
 | `notPathGlob(string\|array $globs): self` | Exclude by path (glob) |
+| `depth(int\|int[] $depths): self` | Filter by directory depth relative to search root |
 | `sort(\Closure(SplFileInfo,SplFileInfo):int $callback): self` | Custom sort |
 | `sortByName(bool $useNaturalSort = false): self` | Sort by name |
 | `sortBySize(): self` | Sort by size |
@@ -289,6 +303,7 @@ Filter groups combine via **AND**:
 | Name exclusion | `notName()`, `notNameRegex()`, `notNameGlob()` | **OR** — any match excludes the entry |
 | Path inclusion | `path()`, `pathRegex()`, `pathGlob()` | **OR** — at least one must match |
 | Path exclusion | `notPath()`, `notPathRegex()`, `notPathGlob()` | **OR** — any match excludes the entry |
+| Depth | `depth()` | **OR** — entry depth must be in the list |
 | VCS ignore | `ignoreVCS(true)` | AND with above |
 | Dot files ignore | `ignoreDotFiles(true)` | AND with above |
 
