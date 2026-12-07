@@ -15,6 +15,6 @@ abstract class Tool
     static function cleanEmptyLine(string &$value): void
     {
         // Удаляет строки, которые содержат только пробельные символы и перенос строки
-        $value = (string) \preg_replace('/^\s*\R/m', '', $value);
+        $value = (string) \preg_replace('/^\h*\R/m', '', $value);
     }
 }
