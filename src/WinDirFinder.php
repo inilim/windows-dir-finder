@@ -209,7 +209,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function path(string|array $paths): self
     {
         foreach ((array)$paths as $path) {
-            $this->filter->paths[] = $path;
+            $this->filter->paths[] = \strtr($path, ['\\' => '/']);
         }
         return $this;
     }
@@ -245,7 +245,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function notPath(string|array $paths): self
     {
         foreach ((array)$paths as $path) {
-            $this->filter->notPaths[] = $path;
+            $this->filter->notPaths[] = \strtr($path, ['\\' => '/']);
         }
         return $this;
     }

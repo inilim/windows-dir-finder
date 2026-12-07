@@ -13,17 +13,7 @@ use Inilim\WinDirFinder\SplFileInfo;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Регрессионный тест на потенциальный баг с CP866.
- *
- * Из Windows `dir` кириллические имена и пути приходят в CP866 — это НЕ валидный
- * UTF-8. Любой preg_replace с модификатором /u на таких данных возвращает null,
- * из-за чего строка молча обнуляется (после LarStr::trim(null) → '') либо
- * падает с TypeError на typed property.
- *
- * Тест прогоняет через пайплайн PrepareOutput::first() / createTags() /
- * EntryParser::parse() реалистичный вывод `dir` с 1000 CP866-имён и проверяет,
- * что ни одно из них не потерялось и не исказилось.
- *
+ * TODO перенести служебные методы в отдельный класс
  * @internal
  */
 final class Cp866OutputTest extends TestCase

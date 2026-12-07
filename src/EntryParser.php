@@ -34,39 +34,55 @@ final class EntryParser
 
         $regexesOutput = [];
         if ([] !== $defaultVcsPatterns) {
-            $vcsAlt = [];
+            $t = [];
+            // TODO Нужен тест который бы мог сломатся если нету preg_quote
             foreach ($defaultVcsPatterns as $pattern) {
-                $vcsAlt[] = \preg_quote($pattern, Filter::DELIMITER);
+                $t[] = \preg_quote($pattern, Filter::DELIMITER);
             }
-            $vcsAlt = \implode('|', $vcsAlt);
+            $t = \implode('|', $t);
 
             $regexesOutput[] = [
-                \sprintf('#<dir><ptd>[^<]*?/(?:\h*(?:%s))(?:/|</ptd>).*?</dir>#si', $vcsAlt),
+                \sprintf('#<dir><ptd>[^<]*?/(?:\h*(?:%s))(?:/|</ptd>).*?</dir>#si', $t),
                 ''
             ];
             $regexesOutput[] = [
-                \sprintf('#<e>(?:(?!</e>).)*?<n>\h*(?:%s)\h*</n>(?:(?!</e>).)*?</e>#si', $vcsAlt),
+                \sprintf('#<e>(?:(?!</e>).)*?<n>\h*(?:%s)\h*</n>(?:(?!</e>).)*?</e>#si', $t),
                 ''
             ];
-            unset($vcsAlt);
+            unset($t);
         }
 
         if ([] !== $filter->notNames) {
+            $t = [];
+            // TODO Нужен тест который бы мог сломатся если нету preg_quote
+            foreach ($filter->notNames as $name) {
+                $t[] = \preg_quote($name, Filter::DELIMITER);
+            }
             $regexesOutput[] = [
-                \sprintf('#<e>.*?<n>.*?(%s).*?</n></e>#m', \implode('|', $filter->notNames)),
+                \sprintf('#<e>.*?<n>.*?(%s).*?</n></e>#m', \implode('|', $t)),
                 ''
             ];
+            unset($t);
         }
 
         if ([] !== $filter->notPaths) {
+
+            $t = [];
+            // TODO Нужен тест который бы мог сломатся если нету preg_quote
+            foreach ($filter->notPaths as $path) {
+                $t[] = \preg_quote($path, Filter::DELIMITER);
+            }
+
             // notPath тут частичный, поэтому он будет еще раз проверятся в entry
             $regexesOutput[] = [
-                \sprintf('#<ptd>.*?(%s).*?</ptd>#m', \implode('|', $filter->notPaths)),
+                \sprintf('#<ptd>.*?(%s).*?</ptd>#m', \implode('|', $t)),
                 ''
             ];
+            unset($t);
         }
 
         if ($ignoreDotFiles) {
+            // TODO Нужен тест который бы мог сломатся если нету preg_quote
             $qSearchDir = \preg_quote($searchDir, Filter::DELIMITER);
             // если папка начинается с точки (пробел перед точкой - тоже скрытый)
 
