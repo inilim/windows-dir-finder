@@ -91,7 +91,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             $ptd = $normPath($path);
 
             if (\in_array($ptd, $d, true)) {
-                throw Obj::sprintfInvalidArgumentException('Dublicate dir "%s"', [$dir]);
+                throw Obj::sprintfInvalidArgumentException('Duplicate dir "%s"', [$dir]);
             }
 
             $d[] = $ptd;
