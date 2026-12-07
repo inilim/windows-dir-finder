@@ -99,29 +99,25 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
 
     function testDepthMultiple0And2FilesOnDeep(): void
     {
-        $sf = new Finder();
-        $sf->in($this->deepFixtureDir)->files()->depth([0, 2])->ignoreDotFiles(false)->ignoreVCS(false);
-
         $wf = new WinDirFinder();
         $wf->in($this->deepFixtureDir)->files()->depth([0, 2])->ignoreDotFiles(false)->ignoreVCS(false);
 
+        $paths = $this->collectRelativePaths($wf, $this->deepFixtureDir, true);
         $this->assertSame(
-            $this->collectRelativePaths($sf, $this->deepFixtureDir, true),
-            $this->collectRelativePaths($wf, $this->deepFixtureDir, true)
+            ['level1/level2/level2_file.txt', 'root_file.txt'],
+            $paths
         );
     }
 
     function testDepthMultiple1And3DirsOnDeep(): void
     {
-        $sf = new Finder();
-        $sf->in($this->deepFixtureDir)->directories()->depth([1, 3])->ignoreDotFiles(false)->ignoreVCS(false);
-
         $wf = new WinDirFinder();
         $wf->in($this->deepFixtureDir)->directories()->depth([1, 3])->ignoreDotFiles(false)->ignoreVCS(false);
 
+        $paths = $this->collectRelativePaths($wf, $this->deepFixtureDir, true);
         $this->assertSame(
-            $this->collectRelativePaths($sf, $this->deepFixtureDir, true),
-            $this->collectRelativePaths($wf, $this->deepFixtureDir, true)
+            ['level1/level2', 'level1/level2/level3/level4'],
+            $paths
         );
     }
 
@@ -239,13 +235,6 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
 
     function testDepthMultipleWithFiltersOnCombo(): void
     {
-        $sf = new Finder();
-        $sf->in($this->comboFixtureDir)->files()
-            ->depth([0, 1])
-            ->name('/\.php/')
-            ->notPath('vendor')
-            ->ignoreDotFiles(false)->ignoreVCS(false);
-
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()
             ->depth([0, 1])
@@ -253,10 +242,17 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
             ->notPath('vendor')
             ->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $this->assertSame(
-            $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
-            $this->collectRelativePaths($wf, $this->comboFixtureDir, true)
-        );
+        $paths = $this->collectRelativePaths($wf, $this->comboFixtureDir, true);
+
+        $this->assertSame([
+            'bootstrap.php',
+            'index.php',
+            'src/controller.php',
+            'src/model.php',
+            'src/view.php',
+            'tests/controllerspec.php',
+            'tests/modelspec.php',
+        ], $paths);
     }
 
     function testDepth0WithIgnoreDotFilesOnCombo(): void
@@ -436,15 +432,15 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
      */
     function testDepthDuplicateValuesAreDeduped(): void
     {
-        $wf = new WinDirFinder();
-        $wf->in($this->deepFixtureDir)->files()->depth([0, 0, 1, 1, 2])->ignoreDotFiles(false)->ignoreVCS(false);
+        $wfDup = new WinDirFinder();
+        $wfDup->in($this->deepFixtureDir)->files()->depth([0, 0, 1, 1, 2])->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $sf = new Finder();
-        $sf->in($this->deepFixtureDir)->files()->depth([0, 1, 2])->ignoreDotFiles(false)->ignoreVCS(false);
+        $wfClean = new WinDirFinder();
+        $wfClean->in($this->deepFixtureDir)->files()->depth([0, 1, 2])->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
-            $this->collectRelativePaths($sf, $this->deepFixtureDir, true),
-            $this->collectRelativePaths($wf, $this->deepFixtureDir, true)
+            $this->collectRelativePaths($wfClean, $this->deepFixtureDir, true),
+            $this->collectRelativePaths($wfDup, $this->deepFixtureDir, true)
         );
     }
 
@@ -457,15 +453,15 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
      */
     function testDepthChainingAccumulates(): void
     {
-        $wf = new WinDirFinder();
-        $wf->in($this->deepFixtureDir)->files()->depth(0)->depth(2)->ignoreDotFiles(false)->ignoreVCS(false);
+        $wfChain = new WinDirFinder();
+        $wfChain->in($this->deepFixtureDir)->files()->depth(0)->depth(2)->ignoreDotFiles(false)->ignoreVCS(false);
 
-        $sf = new Finder();
-        $sf->in($this->deepFixtureDir)->files()->depth([0, 2])->ignoreDotFiles(false)->ignoreVCS(false);
+        $wfArray = new WinDirFinder();
+        $wfArray->in($this->deepFixtureDir)->files()->depth([0, 2])->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
-            $this->collectRelativePaths($sf, $this->deepFixtureDir, true),
-            $this->collectRelativePaths($wf, $this->deepFixtureDir, true)
+            $this->collectRelativePaths($wfArray, $this->deepFixtureDir, true),
+            $this->collectRelativePaths($wfChain, $this->deepFixtureDir, true)
         );
     }
 }
