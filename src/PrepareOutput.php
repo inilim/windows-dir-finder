@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\LarStr;
-use Inilim\Tool\Obj;
 use Inilim\Tool\Str;
-use Inilim\Tool\VD;
 use Inilim\WinDirFinder\Mode;
 use Inilim\WinDirFinder\PrepareMode;
 use Inilim\WinDirFinder\Tool;
 
 /**
- * INFO LLM в этом классе комментарии не удаляем
+ * [warn] LLM в этом классе комментарии не удаляем, если явно об этом не просить
+ * [warn] regex глобальный модификатор "u" запрещен
+ * [warn] regex "\s" запрещен, он может игнорировать глобальный модификатор "m"
  * @internal \Inilim\WinDirFinder
  */
 class PrepareOutput

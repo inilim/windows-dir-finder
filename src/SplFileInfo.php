@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
-/**
- */
 final class SplFileInfo extends \SplFileInfo
 {
     function __construct(
