@@ -69,7 +69,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     {
         foreach ((array) $dirs as $dir) {
             if (!\is_string($dir) || '' === $dir) {
-                throw Obj::sprintfInvalidArgumentException('Directory path must be a non-empty string.');
+                throw new \InvalidArgumentException('Directory path must be a non-empty string.');
             }
 
             $path = Path::realPath($dir);
@@ -151,6 +151,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     /**
      * Match by name using glob pattern.
      *
+     * TODO Наши тесты проверяют все wildcards?
      * Supported wildcards:
      * - `*` matches any sequence of characters
      * - `?` matches any single character
@@ -191,8 +192,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Exclude by name using glob pattern.
-     *
      * @param string|string[] $globs
      */
     function notNameGlob(string|array $globs): self
@@ -227,8 +226,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Match by path using glob pattern.
-     *
      * @param string|string[] $globs
      */
     function pathGlob(string|array $globs): self
@@ -263,8 +260,6 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Exclude by path using glob pattern.
-     *
      * @param string|string[] $globs
      */
     function notPathGlob(string|array $globs): self
@@ -280,13 +275,12 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function depth(int|array $depths): self
     {
+        $d = &$this->filter->depths;
         foreach ((array) $depths as $depth) {
-            if (0 > $depth) {
-                throw Obj::sprintfInvalidArgumentException('Depth must be a non-negative integer.');
-            }
-            $this->filter->depths[] = $depth;
+            Assert::natural($depth, 'Depth must be a non-negative integer.');
+            $d[] = $depth;
         }
-        $this->filter->depths = \array_values(\array_unique($this->filter->depths));
+        $d = \array_values(Arr::unique($d));
         return $this;
     }
 
@@ -369,7 +363,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
             throw Obj::sprintfInvalidArgumentException('%s supports Windows only.', [self::class]);
         }
         if ([] === $this->dirs) {
-            throw Obj::sprintfLogicException('No directories to search. Call in() first.');
+            throw new \LogicException('No directories to search. Call in() first.');
         }
 
         $separator = '__' . ID::uuidv4() . '__';

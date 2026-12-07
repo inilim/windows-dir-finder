@@ -32,7 +32,7 @@ class PrepareOutput
     function tagDirIterator(Output $output, bool $lazyClear = false): \Generator
     {
         if (!($output->prepare_mode & PrepareMode::CREATE_TAGS)) {
-            throw Obj::sprintfLogicException('Output tags must be created before iterating directories.');
+            throw new \LogicException('Output tags must be created before iterating directories.');
         }
 
         $offset = 0;
@@ -178,21 +178,21 @@ class PrepareOutput
         }
 
         if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
-            throw Obj::sprintfLogicException('Last information must be extracted before calculating total files.');
+            throw new \LogicException('Last information must be extracted before calculating total files.');
         }
 
         if ($output->mode & Mode::ONLY_DIRS) {
-            throw Obj::sprintfLogicException('Cannot calculate total files when the finder is configured to search directories only.');
+            throw new \LogicException('Cannot calculate total files when the finder is configured to search directories only.');
         }
 
         $lastInformation = $output->last_information;
 
         if (null === $lastInformation || '' === $lastInformation) {
-            throw Obj::sprintfRuntimeException('Last information is not available for total files calculation.');
+            throw new \LogicException('Last information is not available for total files calculation.');
         }
 
         if (!\preg_match('/files\h(\d+)/', $lastInformation, $match)) {
-            throw Obj::sprintfRuntimeException('Unable to determine total files from the DIR output.');
+            throw new \LogicException('Unable to determine total files from the DIR output.');
         }
 
         $output->prepare_mode |= PrepareMode::TOTAL_FILES;
@@ -208,21 +208,21 @@ class PrepareOutput
         }
 
         if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
-            throw Obj::sprintfLogicException('Last information must be extracted before calculating total directories.');
+            throw new \LogicException('Last information must be extracted before calculating total directories.');
         }
 
         if ($output->mode & Mode::ONLY_FILES) {
-            throw Obj::sprintfLogicException('Cannot calculate total directories when the finder is configured to search files only.');
+            throw new \LogicException('Cannot calculate total directories when the finder is configured to search files only.');
         }
 
         $lastInformation = $output->last_information;
 
         if (null === $lastInformation || '' === $lastInformation) {
-            throw Obj::sprintfRuntimeException('Last information is not available for total directories calculation.');
+            throw new \RuntimeException('Last information is not available for total directories calculation.');
         }
 
         if (!\preg_match('/dirs\h(\d+)/', $lastInformation, $match)) {
-            throw Obj::sprintfRuntimeException('Unable to determine total directories from the DIR output.');
+            throw new \RuntimeException('Unable to determine total directories from the DIR output.');
         }
 
         $output->prepare_mode |= PrepareMode::TOTAL_DIRS;
@@ -238,7 +238,7 @@ class PrepareOutput
         }
 
         if (!($output->prepare_mode & PrepareMode::LAST_INFORMATION)) {
-            throw Obj::sprintfLogicException('Last information must be extracted before calculating total entries.');
+            throw new \LogicException('Last information must be extracted before calculating total entries.');
         }
 
         $total = 0;
@@ -268,7 +268,7 @@ class PrepareOutput
         }
 
         if (!($output->prepare_mode & PrepareMode::FIRST)) {
-            throw Obj::sprintfLogicException('First output preparation must be completed before creating tags.');
+            throw new \LogicException('First output preparation must be completed before creating tags.');
         }
 
         $output->prepare_mode |= PrepareMode::CREATE_TAGS;
@@ -449,7 +449,7 @@ class PrepareOutput
         }
 
         if (!($output->prepare_mode & PrepareMode::FIRST)) {
-            throw Obj::sprintfLogicException('First output preparation must be completed before extracting last information.');
+            throw new \LogicException('First output preparation must be completed before extracting last information.');
         }
 
         $output->prepare_mode |= PrepareMode::LAST_INFORMATION;

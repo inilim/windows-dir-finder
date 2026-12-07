@@ -68,7 +68,6 @@ class Filter
      * @var string[]
      */
     public array $notPathGlobs = [];
-
     /**
      * @var int[]
      */

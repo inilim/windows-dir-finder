@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Inilim\WinDirFinder;
 
+use Inilim\Tool\Closure\LarStr as ClosureLarStr;
 use Inilim\Tool\Closure\Str as ClosureStr;
-use Inilim\Tool\LarStr;
-use Inilim\Tool\Obj;
-use Inilim\Tool\Str;
 use Inilim\WinDirFinder\Filter;
 
 /**
@@ -23,48 +21,53 @@ final class EntryParser
     function parse(Output $output, bool $lazyClear, array $defaultVcsPatterns, array $customVcsPatterns, Filter $filter): \Generator
     {
         if (!($output->prepare_mode & PrepareMode::CREATE_TAGS)) {
-            throw Obj::sprintfLogicException('Output tags must be created before parsing entries.');
+            throw new \LogicException('Output tags must be created before parsing entries.');
+        }
+
+        if ([] !== $filter->depths) {
+            // Depth-фильтр: удаляем целые <dir> блоки, не подходящие по глубине
+
+            (static function (Filter $filter, Output $output): void {
+                $offset = 0;
+                $searchDir = $output->path_to_dir;
+                $output_value = &$output->value;
+                $depths = &$filter->depths;
+                $searchDirLen = \strlen($searchDir);
+                $trim = ClosureLarStr::trim();
+
+                while (\preg_match(
+                    '/<dir><ptd>([^<]+)<\/ptd>.*?<\/dir>/s',
+                    $output_value,
+                    $match,
+                    \PREG_OFFSET_CAPTURE,
+                    $offset
+                )) {
+                    [$fullText, $fullOffset] = $match[0];
+                    /**
+                     * @var string $fullText
+                     * @var int $fullOffset
+                     */
+                    $ptdPath = $match[1][0];
+                    $len     = \strlen($fullText);
+
+                    $relative = \substr($ptdPath, $searchDirLen);
+                    $relative = $trim($relative, '/');
+                    $depth    = '' === $relative ? 0 : \substr_count($relative, '/') + 1;
+
+                    if (!\in_array($depth, $depths, true)) {
+                        $output_value = \substr_replace($output_value, '', $fullOffset, $len);
+                        $offset       = $fullOffset;
+                    } else {
+                        $offset = $fullOffset + $len;
+                    }
+                }
+            })($filter, $output);
         }
 
         $prepare = \DIClass(PrepareOutput::class);
         $searchDir = $output->path_to_dir;
         $mode = $output->mode;
         $ignoreDotFiles = (bool) ($mode & Mode::IGNORE_DOT_FILES);
-
-        // Depth-фильтр: удаляем целые <dir> блоки, не подходящие по глубине
-        if ([] !== $filter->depths) {
-            $offset         = 0;
-            $output_value   = &$output->value;
-            $searchDirLen   = \strlen($searchDir);
-
-            while (\preg_match(
-                '/<dir><ptd>([^<]+)<\/ptd>.*?<\/dir>/s',
-                $output_value,
-                $match,
-                \PREG_OFFSET_CAPTURE,
-                $offset
-            )) {
-                [$fullText, $fullOffset] = $match[0];
-                /**
-                 * @var string $fullText
-                 * @var int $fullOffset
-                 */
-                $ptdPath = $match[1][0];
-                $len     = \strlen($fullText);
-
-                $relative = \substr($ptdPath, $searchDirLen);
-                $relative = LarStr::trim($relative, '/');
-                $depth    = '' === $relative ? 0 : \substr_count($relative, '/') + 1;
-
-                if (!\in_array($depth, $filter->depths, true)) {
-                    $output_value = \substr_replace($output_value, '', $fullOffset, $len);
-                    $offset       = $fullOffset;
-                } else {
-                    $offset = $fullOffset + $len;
-                }
-            }
-            unset($output_value);
-        }
 
         // Какие фильтры можем принять на весь output, применяем тут
         $regexesOutput = [];
