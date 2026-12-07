@@ -19,9 +19,6 @@ use PHPUnit\Framework\TestCase;
 final class Cp866OutputTest extends TestCase
 {
     /**
-     * Генерирует детерминированные имена с кириллицей, цифрами,
-     * пробелами и разрешёнными в Windows спецсимволами.
-     *
      * @return \Generator<int,string>
      */
     private function generateCyrillicNames(int $count): \Generator
@@ -31,9 +28,6 @@ final class Cp866OutputTest extends TestCase
         }
     }
 
-    /**
-     * Собирает детерминированное имя по индексу.
-     */
     private function buildCyrillicName(int $index): string
     {
         static $syllables = [
@@ -145,17 +139,11 @@ final class Cp866OutputTest extends TestCase
             . '.txt';
     }
 
-    /**
-     * Возвращает детерминированный размер файла для индекса.
-     */
     private function sizeForIndex(int $index): int
     {
         return 100 + $index;
     }
 
-    /**
-     * Кодирует UTF-8 строку в CP866.
-     */
     private function toCp866(string $utf8): string
     {
         if (!\function_exists('mb_convert_encoding')) {
@@ -165,9 +153,6 @@ final class Cp866OutputTest extends TestCase
         return \mb_convert_encoding($utf8, 'CP866', 'UTF-8');
     }
 
-    /**
-     * Декодирует CP866 обратно в UTF-8 (для сверки восстановленных имён).
-     */
     private function fromCp866(string $cp866): string
     {
         if (!\function_exists('mb_convert_encoding')) {
@@ -177,9 +162,6 @@ final class Cp866OutputTest extends TestCase
         return \mb_convert_encoding($cp866, 'UTF-8', 'CP866');
     }
 
-    /**
-     * Полный пайплайн на 1000 CP866-имён: ни одно не должно потеряться или исказиться.
-     */
     function testPipelineParses1000Cp866NamesWithoutLoss(): void
     {
         $expectedCount = 1000;

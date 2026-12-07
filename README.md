@@ -10,13 +10,13 @@
 
 ## About
 
-`inilim/windows-dir-finder` is a library for traversing the Windows filesystem. Unlike classical implementations that rely on `readdir` / `RecursiveDirectoryIterator`, it runs the system `dir /s /a` command **in a single call** and parses its output, streaming `SplFileInfo` objects.
+`inilim/windows-dir-finder` is a library for traversing the Windows filesystem. Unlike classical implementations that rely on `readdir` / `RecursiveDirectoryIterator`, it runs the system `dir` command **in a single call** and parses its output into `SplFileInfo` objects.
 
 This gives you:
 
 - **Speed** - one system call instead of thousands of `stat` calls.
-- **Laziness** - entries are read from the buffer as you iterate; memory stays flat on large trees.
-- **Flexible filtering** - filters are applied both at the whole-output level (`preg_replace`) and per entry.
+- **Laziness** - entries are read as you iterate; memory stays flat on large trees.
+- **Flexible filtering** - by name, path, depth, and more.
 - **Familiar API** - the interface is close to `Symfony\Component\Finder\Finder`.
 
 > ⚠️ The library works **on Windows only** and relies on the output of the `dir` command (available in all modern versions of Windows).
@@ -92,7 +92,7 @@ Duplicate paths are rejected with `InvalidArgumentException`.
 
 ### Filtering by name
 
-`nameContains()` (substring), `nameRegex()` (regex), and `nameGlob()` (glob) form a **single inclusion group** — a file is included if it matches **at least one** pattern from any method (OR logic, same as Symfony Finder):
+`nameContains()` (substring), `nameRegex()` (regex), and `nameGlob()` (glob) form a **single inclusion group** - a file is included if it matches **at least one** pattern from any method (OR logic, same as Symfony Finder):
 
 ```php
 $finder
@@ -110,7 +110,7 @@ $finder
 > This design avoids ambiguity and glob-to-regex conversion overhead.
 > For example, to find all PHP files, use `->nameContains('.php')` (substring), `->nameGlob('*.php')` (glob), or `->nameRegex('/\.php$/')` (regex).
 
-`notNameContains()`, `notNameRegex()`, and `notNameGlob()` form a **single exclusion group** — a file is excluded if it matches **any** pattern from any method.
+`notNameContains()`, `notNameRegex()`, and `notNameGlob()` form a **single exclusion group** - a file is excluded if it matches **any** pattern from any method.
 
 ### Filtering by path
 
@@ -140,10 +140,10 @@ $finder
 ```
 
 Glob patterns support:
-- `*` — matches any sequence of characters (including empty)
-- `?` — matches any single character
-- `[abc]` — matches any character in the set
-- `[!abc]` — matches any character **not** in the set
+- `*` - matches any sequence of characters (including empty)
+- `?` - matches any single character
+- `[abc]` - matches any character in the set
+- `[!abc]` - matches any character **not** in the set
 
 > 💡 `nameGlob()` belongs to the **name inclusion** group (OR with `nameContains()` and `nameRegex()`).
 > `notNameGlob()` belongs to the **name exclusion** group (OR with `notNameContains()` and `notNameRegex()`).
@@ -195,33 +195,26 @@ $finder
     ->reverseSorting();            // reverse order
 ```
 
-> 💡 When sorting is enabled, `getIterator()` returns an `ArrayIterator`,
-> i.e. all results are materialized in memory.
+> 💡 When sorting is enabled, all results are materialized in memory for sorting.
 
-### Counting without a full traversal
+### Counting results
 
 ```php
 $count = count($finder);           // int
 ```
 
-`count()` uses the summary lines of `dir` (`N File(s)`, `N Dir(s)`),
-so it does not require a full tree walk.
+### Checking for results
+
+```php
+if ($finder->hasResults()) {
+    // at least one entry matches
+}
+```
 
 ### Materializing to an array
 
 ```php
 $files = $finder->toArray();       // SplFileInfo[]
-```
-
-### Accessing the raw `dir` output
-
-```php
-foreach ($finder->yieldOutputs() as $output) {
-    /** @var \Inilim\WinDirFinder\Output $output */
-    echo $output->path_to_dir . PHP_EOL;
-    // $output->value - raw dir response text
-    // $output->mode  - current mode
-}
 ```
 
 ---
@@ -263,28 +256,24 @@ foreach ($finder as $item) {
 
 | Method | Description |
 |--------|-------------|
-| `__construct()` | Creates a finder with mode `FILES_AND_DIRS \| IGNORE_DOT_FILES \| IGNORE_VCS_FILES` |
+| `__construct()` | Creates a finder with default settings (files + dirs, ignore dot files, ignore VCS) |
 | `static addVCSPattern(string\|array $pattern): void` | Adds VCS patterns to the global list |
 | `in(string\|array $dirs): self` | Sets search directories (throws `InvalidArgumentException` if a path does not exist) |
 | `files(): self` | Files only |
 | `directories(): self` | Directories only |
 | `ignoreDotFiles(bool $ignore): self` | Toggles ignoring hidden files |
 | `ignoreVCS(bool $ignore): self` | Toggles ignoring VCS directories |
-| `name(string\|array $names): self` | **Deprecated**. Use `nameContains()` |
 | `nameContains(string\|array $names): self` | Match by name (substring) |
-| `nameRegex(string\|array $regexes): self` | Match by name regex |
+| `nameRegex(string\|array $regexes): self` | Match by name (regex) |
 | `nameGlob(string\|array $globs): self` | Match by name (glob) |
-| `notName(string\|array $names): self` | **Deprecated**. Use `notNameContains()` |
 | `notNameContains(string\|array $names): self` | Exclude by name (substring) |
-| `notNameRegex(string\|array $regexes): self` | Exclude by name regex |
+| `notNameRegex(string\|array $regexes): self` | Exclude by name (regex) |
 | `notNameGlob(string\|array $globs): self` | Exclude by name (glob) |
-| `path(string\|array $paths): self` | **Deprecated**. Use `pathContains()` |
 | `pathContains(string\|array $paths): self` | Match by path (substring) |
-| `pathRegex(string\|array $regexes): self` | Match by path regex |
+| `pathRegex(string\|array $regexes): self` | Match by path (regex) |
 | `pathGlob(string\|array $globs): self` | Match by path (glob) |
-| `notPath(string\|array $paths): self` | **Deprecated**. Use `notPathContains()` |
 | `notPathContains(string\|array $paths): self` | Exclude by path (substring) |
-| `notPathRegex(string\|array $regexes): self` | Exclude by path regex |
+| `notPathRegex(string\|array $regexes): self` | Exclude by path (regex) |
 | `notPathGlob(string\|array $globs): self` | Exclude by path (glob) |
 | `depth(int\|int[] $depths): self` | Filter by directory depth relative to search root |
 | `sort(\Closure(SplFileInfo,SplFileInfo):int $callback): self` | Custom sort |
@@ -294,59 +283,14 @@ foreach ($finder as $item) {
 | `reverseSorting(): self` | Reverse order |
 | `getIterator(): \Traversable` | Entry iterator |
 | `count(): int` | Number of entries |
+| `hasResults(): bool` | Whether the finder yields at least one entry |
 | `toArray(): SplFileInfo[]` | Array of entries |
-| `yieldOutputs(): \Generator` | Stream of raw `Output` (one per root directory) |
-
-### Filter Logic
-
-Filter groups combine via **AND**:
-
-| Group | Methods | Internal Logic |
-|-------|---------|----------------|
-| Name inclusion | `nameContains()`, `nameRegex()`, `nameGlob()` | **OR** — at least one must match |
-| Name exclusion | `notNameContains()`, `notNameRegex()`, `notNameGlob()` | **OR** — any match excludes the entry |
-| Path inclusion | `pathContains()`, `pathRegex()`, `pathGlob()` | **OR** — at least one must match |
-| Path exclusion | `notPathContains()`, `notPathRegex()`, `notPathGlob()` | **OR** — any match excludes the entry |
-| Depth | `depth()` | **OR** — entry depth must be in the list |
-| VCS ignore | `ignoreVCS(true)` | AND with above |
-| Dot files ignore | `ignoreDotFiles(true)` | AND with above |
-
-This matches the behavior of [Symfony Finder](https://symfony.com/doc/current/components/finder.html).
-
----
-
-## `Mode` Constants
-
-`Inilim\WinDirFinder\Mode` is a bitmask that defines finder behavior.
-
-| Constant | Bit | Meaning |
-|----------|-----|---------|
-| `FILES_AND_DIRS` | `1 << 0` | Search files and directories |
-| `ONLY_FILES` | `1 << 1` | Files only |
-| `ONLY_DIRS` | `1 << 2` | Directories only |
-| `IGNORE_DOT_FILES` | `1 << 3` | Ignore hidden |
-| `REVERSE_SORTING` | `1 << 4` | Reverse sorting |
-| `IGNORE_VCS_FILES` | `1 << 5` | Ignore VCS |
-| `SORT` | `1 << 6` | Sorting enabled |
-
----
-
-## `PrepareMode` Constants
-
-`Inilim\WinDirFinder\PrepareMode` - internal phases of parsing the `dir` output.
-
-| Constant | Meaning |
-|----------|---------|
-| `FIRST` | Initial normalization |
-| `CREATE_TAGS` | Insertion of `<dir>`, `<e>`, `<n>`, etc. |
-| `LAST_INFORMATION` | Extraction of trailing summary lines |
-| `TOTAL_FILES` / `TOTAL_DIRS` / `TOTAL_ENTRIES` | Aggregates cache |
 
 ---
 
 ## Limitations
 
-- **Windows only.** On other OSes `yieldOutputs()` throws `InvalidArgumentException`.
+- **Windows only.** On other OSes an `InvalidArgumentException` is thrown.
 - Requires the `dir` command to be available in `PATH`.
 - Requires the process to run under an account with read access to the target directories.
 - File/directory names with leading spaces are **preserved as-is** - the library does not trim them.
@@ -357,7 +301,6 @@ This matches the behavior of [Symfony Finder](https://symfony.com/doc/current/co
 
 ```bash
 composer tests
-composer stan
 ```
 
 ---

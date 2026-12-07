@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace Inilim\WinDirFinder;
 
 use Inilim\Tool\Arr;
-use Inilim\Tool\Assert;
-use Inilim\Tool\FS;
+use Inilim\Tool\Closure\Assert as ClosureAssert;
+use Inilim\Tool\Closure\FS as ClosureFS;
+use Inilim\Tool\Closure\Path as ClosurePath;
 use Inilim\Tool\ID;
 use Inilim\Tool\LarStr;
 use Inilim\Tool\Obj;
-use Inilim\Tool\Path;
-use Inilim\Tool\VD;
 use Inilim\WinDirFinder\EntryParser;
 use Inilim\WinDirFinder\Filter;
 use Inilim\WinDirFinder\Mode;
@@ -21,6 +20,7 @@ use Symfony\Component\Process\Process;
 
 /**
  * @api
+ * 
  *
  * @implements \IteratorAggregate<int,SplFileInfo>
  */
@@ -55,11 +55,12 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     static function addVCSPattern(string|array $pattern): void
     {
+        $vcs = &Filter::$customVcsPatterns;
         foreach ((array) $pattern as $p) {
-            Filter::$customVcsPatterns[] = $p;
+            $vcs[] = $p;
         }
 
-        Filter::$customVcsPatterns = Arr::unique(Filter::$customVcsPatterns);
+        $vcs = Arr::unique($vcs);
     }
 
     /**
@@ -67,24 +68,29 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function in(string|array $dirs): self
     {
+        $normPath = ClosurePath::normalize();
+        $realPath = ClosurePath::realPath();
+        $isDir = ClosureFS::isDir();
+        $d = &$this->dirs;
+
         foreach ((array) $dirs as $dir) {
             if (!\is_string($dir) || '' === $dir) {
                 throw new \InvalidArgumentException('Directory path must be a non-empty string.');
             }
 
-            $path = Path::realPath($dir);
+            $path = $realPath($dir);
 
-            if (null === $path || !FS::isDir($path)) {
+            if (null === $path || !$isDir($path)) {
                 throw Obj::sprintfInvalidArgumentException('Directory does not exist: %s', [$dir]);
             }
 
-            $ptd = Path::normalize($path);
+            $ptd = $normPath($path);
 
-            if (\in_array($ptd, $this->dirs, true)) {
+            if (\in_array($ptd, $d, true)) {
                 throw Obj::sprintfInvalidArgumentException('Dublicate dir "%s"', [$dir]);
             }
 
-            $this->dirs[] = $ptd;
+            $d[] = $ptd;
         }
 
         return $this;
@@ -139,8 +145,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function nameContains(string|array $names): self
     {
+        $n = &$this->filter->names;
         foreach ((array)$names as $name) {
-            $this->filter->names[] = $name;
+            $n[] = $name;
         }
         return $this;
     }
@@ -150,9 +157,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function nameRegex(string|array $regexes): self
     {
+        $patternRegex = ClosureAssert::patternRegex();
+        $n = &$this->filter->nameRegexes;
         foreach ((array)$regexes as $regex) {
-            Assert::patternRegex($regex);
-            $this->filter->nameRegexes[] = $regex;
+            $patternRegex($regex);
+            $n[] = $regex;
         }
         return $this;
     }
@@ -171,8 +180,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function nameGlob(string|array $globs): self
     {
+        $g = &$this->filter->nameGlobs;
         foreach ((array) $globs as $glob) {
-            $this->filter->nameGlobs[] = $glob;
+            $g[] = $glob;
         }
         return $this;
     }
@@ -191,8 +201,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notNameContains(string|array $names): self
     {
+        $n = &$this->filter->notNames;
         foreach ((array)$names as $name) {
-            $this->filter->notNames[] = $name;
+            $n[] = $name;
         }
         return $this;
     }
@@ -202,9 +213,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notNameRegex(string|array $regexes): self
     {
+        $patternRegex = ClosureAssert::patternRegex();
+        $n = &$this->filter->notNameRegexes;
         foreach ((array)$regexes as $regex) {
-            Assert::patternRegex($regex);
-            $this->filter->notNameRegexes[] = $regex;
+            $patternRegex($regex);
+            $n[] = $regex;
         }
         return $this;
     }
@@ -214,8 +227,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notNameGlob(string|array $globs): self
     {
+        $n = &$this->filter->notNameGlobs;
         foreach ((array) $globs as $glob) {
-            $this->filter->notNameGlobs[] = $glob;
+            $n[] = $glob;
         }
         return $this;
     }
@@ -234,8 +248,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function pathContains(string|array $paths): self
     {
+        $p = &$this->filter->paths;
         foreach ((array)$paths as $path) {
-            $this->filter->paths[] = \strtr($path, ['\\' => '/']);
+            $p[] = \strtr($path, ['\\' => '/']);
         }
         return $this;
     }
@@ -245,9 +260,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function pathRegex(string|array $regexes): self
     {
+        $patternRegex = ClosureAssert::patternRegex();
+        $p = &$this->filter->pathRegexes;
         foreach ((array)$regexes as $regex) {
-            Assert::patternRegex($regex);
-            $this->filter->pathRegexes[] = $regex;
+            $patternRegex($regex);
+            $p[] = $regex;
         }
         return $this;
     }
@@ -257,8 +274,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function pathGlob(string|array $globs): self
     {
+        $p = &$this->filter->pathGlobs;
         foreach ((array) $globs as $glob) {
-            $this->filter->pathGlobs[] = $glob;
+            $p[] = $glob;
         }
         return $this;
     }
@@ -277,8 +295,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notPathContains(string|array $paths): self
     {
+        $p = &$this->filter->notPaths;
         foreach ((array)$paths as $path) {
-            $this->filter->notPaths[] = \strtr($path, ['\\' => '/']);
+            $p[] = \strtr($path, ['\\' => '/']);
         }
         return $this;
     }
@@ -288,9 +307,11 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notPathRegex(string|array $regexes): self
     {
+        $patternRegex = ClosureAssert::patternRegex();
+        $p = &$this->filter->notPathRegexes;
         foreach ((array)$regexes as $regex) {
-            Assert::patternRegex($regex);
-            $this->filter->notPathRegexes[] = $regex;
+            $patternRegex($regex);
+            $p[] = $regex;
         }
         return $this;
     }
@@ -300,8 +321,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
      */
     function notPathGlob(string|array $globs): self
     {
+        $p = &$this->filter->notPathGlobs;
         foreach ((array) $globs as $glob) {
-            $this->filter->notPathGlobs[] = $glob;
+            $p[] = $glob;
         }
         return $this;
     }
@@ -312,8 +334,9 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     function depth(int|array $depths): self
     {
         $d = &$this->filter->depths;
+        $natural = ClosureAssert::natural();
         foreach ((array) $depths as $depth) {
-            Assert::natural($depth, 'Depth must be a non-negative integer.');
+            $natural($depth, 'Depth must be a non-negative integer.');
             $d[] = $depth;
         }
         $d = \array_values(Arr::unique($d));
@@ -438,6 +461,7 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
         }
 
         $parts = $process->getOutput();
+        unset($process);
         $parts = \explode($separator, $parts);
         unset($separator);
 
