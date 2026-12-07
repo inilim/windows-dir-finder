@@ -183,7 +183,7 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
         $sf->in($this->comboFixtureDir)->files()->depth(0)->name('/\.php/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
-        $wf->in($this->comboFixtureDir)->files()->depth(0)->name('.php')->ignoreDotFiles(false)->ignoreVCS(false);
+        $wf->in($this->comboFixtureDir)->files()->depth(0)->nameContains('.php')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
             $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
@@ -197,7 +197,7 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
         $sf->in($this->comboFixtureDir)->files()->depth(1)->name('/\.json/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
-        $wf->in($this->comboFixtureDir)->files()->depth(1)->name('.json')->ignoreDotFiles(false)->ignoreVCS(false);
+        $wf->in($this->comboFixtureDir)->files()->depth(1)->nameContains('.json')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
             $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
@@ -211,7 +211,7 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
         $sf->in($this->comboFixtureDir)->files()->depth(0)->notName('/bootstrap/')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
-        $wf->in($this->comboFixtureDir)->files()->depth(0)->notName('bootstrap')->ignoreDotFiles(false)->ignoreVCS(false);
+        $wf->in($this->comboFixtureDir)->files()->depth(0)->notNameContains('bootstrap')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
             $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
@@ -225,7 +225,7 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
         $sf->in($this->comboFixtureDir)->files()->depth(1)->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $wf = new WinDirFinder();
-        $wf->in($this->comboFixtureDir)->files()->depth(1)->path('src')->ignoreDotFiles(false)->ignoreVCS(false);
+        $wf->in($this->comboFixtureDir)->files()->depth(1)->pathContains('src')->ignoreDotFiles(false)->ignoreVCS(false);
 
         $this->assertSame(
             $this->collectRelativePaths($sf, $this->comboFixtureDir, true),
@@ -238,8 +238,8 @@ final class WinDirFinderDepthTest extends BaseWinDirFinderTestCase
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()
             ->depth([0, 1])
-            ->name('.php')
-            ->notPath('vendor')
+            ->nameContains('.php')
+            ->notPathContains('vendor')
             ->ignoreDotFiles(false)->ignoreVCS(false);
 
         $paths = $this->collectRelativePaths($wf, $this->comboFixtureDir, true);

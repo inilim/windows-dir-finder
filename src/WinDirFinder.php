@@ -126,9 +126,18 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
+     * @deprecated Use nameContains() instead.
      * @param string|string[] $names
      */
     function name(string|array $names): self
+    {
+        return $this->nameContains($names);
+    }
+
+    /**
+     * @param string|string[] $names
+     */
+    function nameContains(string|array $names): self
     {
         foreach ((array)$names as $name) {
             $this->filter->names[] = $name;
@@ -169,9 +178,18 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
+     * @deprecated Use notNameContains() instead.
      * @param string|string[] $names
      */
     function notName(string|array $names): self
+    {
+        return $this->notNameContains($names);
+    }
+
+    /**
+     * @param string|string[] $names
+     */
+    function notNameContains(string|array $names): self
     {
         foreach ((array)$names as $name) {
             $this->filter->notNames[] = $name;
@@ -203,9 +221,18 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
+     * @deprecated Use pathContains() instead.
      * @param string|string[] $paths
      */
     function path(string|array $paths): self
+    {
+        return $this->pathContains($paths);
+    }
+
+    /**
+     * @param string|string[] $paths
+     */
+    function pathContains(string|array $paths): self
     {
         foreach ((array)$paths as $path) {
             $this->filter->paths[] = \strtr($path, ['\\' => '/']);
@@ -237,9 +264,18 @@ final class WinDirFinder implements \IteratorAggregate, \Countable
     }
 
     /**
+     * @deprecated Use notPathContains() instead.
      * @param string|string[] $paths
      */
     function notPath(string|array $paths): self
+    {
+        return $this->notPathContains($paths);
+    }
+
+    /**
+     * @param string|string[] $paths
+     */
+    function notPathContains(string|array $paths): self
     {
         foreach ((array)$paths as $path) {
             $this->filter->notPaths[] = \strtr($path, ['\\' => '/']);

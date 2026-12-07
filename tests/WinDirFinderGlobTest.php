@@ -131,7 +131,7 @@ final class WinDirFinderGlobTest extends BaseWinDirFinderTestCase
         $wf = new WinDirFinder();
         $wf->in($this->comboFixtureDir)->files()
             ->nameGlob('*.md')
-            ->name('bootstrap')
+            ->nameContains('bootstrap')
             ->ignoreDotFiles(false)->ignoreVCS(false);
 
         $paths = $this->collectRelativePaths($wf, $this->comboFixtureDir, true);
