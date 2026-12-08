@@ -8,7 +8,6 @@ use Inilim\Tool\LarStr;
 use Inilim\Tool\Str;
 use Inilim\WinDirFinder\Mode;
 use Inilim\WinDirFinder\PrepareMode;
-use Inilim\WinDirFinder\Tool;
 
 /**
  * [warn] LLM в этом классе комментарии не удаляем, если явно об этом не просить
@@ -103,7 +102,7 @@ class PrepareOutput
         } // while
 
         // Удаление в цикле оставляет много пустых строк
-        Tool::cleanEmptyLine($value);
+        $value = Str::removeEmptyLines($value);
     }
 
     /**
@@ -423,7 +422,7 @@ class PrepareOutput
         );
         // VD::de($value);
 
-        Tool::cleanEmptyLine($value);
+        $value = Str::removeEmptyLines($value);
         $value = LarStr::trim($value);
     }
 
